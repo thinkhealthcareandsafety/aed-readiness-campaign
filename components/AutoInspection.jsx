@@ -1,28 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CHECKLIST_ITEMS, fieldRoleFor } from "@/lib/inspectionChecklist";
 import LiveCamera from "@/components/LiveCamera";
-import { FieldReferencePhoto, ReadinessReferencePhoto } from "@/components/ReferenceGuide";
+import ReferenceFigure from "@/components/ReferenceFigure";
+import { primaryExampleFor, faultExampleFor, preloadReferenceImages } from "@/lib/referenceExamples";
 import { scanReadinessClip } from "@/lib/readinessScan";
 import { readinessFilmHint } from "@/lib/readinessFilmHints";
-
-const ITEM_ICON = {
-  battery_attached: "/icons/battery-ok.svg",
-  pads_connected: "/icons/pads-sealed.svg",
-  readiness_indicator: "/icons/status-ready.svg",
-};
-
-// Maps a checklist item to the same per-model reference-photo `kind` the
-// manual flow uses (see MODEL_PHOTOS in ReferenceGuide.jsx) — so scanning
-// "Battery expiry" for AED (2) shows exactly that unit's own model's real
-// battery-label photo, not a generic camera glyph.
-const ITEM_REFERENCE_KIND = {
-  pads_expiry_date: "pads",
-  battery_expiry_date: "battery",
-  battery_attached: "batteryAttached",
-  pads_connected: "padsAttached",
-};
 
 // On-screen reminder shown live over the camera preview, before recording
 // starts, naming this unit's own indicator — aiming at the large power
@@ -242,28 +226,66 @@ function buildTasks(unitCount, modelSequence) {
   return tasks;
 }
 
+// The Inspector's order: the readiness light first (will this AED work right
+// now?), then the consumables' dates, then how they're fitted.
+const SCAN_ORDER = ["readiness_indicator", "pads_expiry_date", "battery_expiry_date", "battery_attached", "pads_connected"];
+
+// One clear instruction per check, in the Inspector's voice. The example
+// photo's own caption then says exactly where that part is on this model.
+const INSTRUCTION = {
+  readiness_indicator: "Film the small status light for 10 seconds — not the big power button. It can blink as rarely as every 5 seconds, so hold steady.",
+  pads_expiry_date: "Photograph the expiry date printed on the pads package.",
+  battery_expiry_date: "Photograph the date on the battery label.",
+  battery_attached: "Photograph the battery in place, showing it is pushed fully home.",
+  pads_connected: "Photograph the pads connector plugged into the AED.",
+};
+
+const DONE = ["pass", "fail", "needs_review", "skipped"];
+
+function orderedTasks(unitCount, modelSequence) {
+  const rank = (t) => SCAN_ORDER.indexOf(t.item.id);
+  return buildTasks(unitCount, modelSequence).sort((a, b) => a.unit - b.unit || rank(a) - rank(b));
+}
+
 export default function AutoInspection({ unitCount, modelSequence, modelLabelMap, serialByUnit, onComplete, onCancel }) {
   const [results, setResults] = useState({});
-  const tasks = buildTasks(unitCount || 1, modelSequence || []);
-  // "needs_review" (low AI confidence) and "skipped" (responder opted out
-  // of this one item) both count as *done* for progress purposes — neither
-  // one auto-fills the form field (see handleAutoInspectionComplete in
-  // AuditWizard.jsx, which only acts on "pass"/"fail"), so the responder
-  // answers those specific questions manually later, exactly like the
-  // existing "unclear" readiness-indicator case already works.
-  const doneCount = tasks.filter((t) => ["pass", "fail", "needs_review", "skipped"].includes(results[t.resultKey]?.status)).length;
+  const tasks = orderedTasks(unitCount || 1, modelSequence || []);
+  const [current, setCurrent] = useState(0);
+  const topRef = useRef(null);
+  // "needs_review" (low AI confidence) and "skipped" both count as done —
+  // neither auto-fills its question (handleAutoInspectionComplete in
+  // AuditWizard.jsx only acts on pass/fail), so those get answered by hand.
+  const doneCount = tasks.filter((t) => DONE.includes(results[t.resultKey]?.status)).length;
   const allDone = doneCount === tasks.length;
-  const pct = Math.round((doneCount / tasks.length) * 100);
+  const showSummary = allDone && current >= tasks.length;
+  const task = tasks[Math.min(current, tasks.length - 1)];
+
+  useEffect(() => {
+    preloadReferenceImages([...new Set(modelSequence || [])]);
+  }, [modelSequence]);
 
   function setStatus(resultKey, patch) {
     setResults((r) => ({ ...r, [resultKey]: { ...r[resultKey], ...patch } }));
   }
 
+  function goTo(i) {
+    setCurrent(i);
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function goNext() {
+    const after = tasks.findIndex((t, i) => i > current && !DONE.includes(results[t.resultKey]?.status));
+    const before = tasks.findIndex((t) => !DONE.includes(results[t.resultKey]?.status));
+    const next = after !== -1 ? after : before !== -1 ? before : tasks.length;
+    goTo(next);
+  }
+
   // `guided`: the clip was filmed in the live camera with its centre circle
   // (see LiveCamera.jsx), so the indicator should be near the middle.
-  async function handleCapture(task, file, { guided = false } = {}) {
-    const isVideo = task.item.mediaType === "video";
-    setStatus(task.resultKey, { status: "analyzing", phase: isVideo ? "scanning" : "analyzing" });
+  async function handleCapture(t, file, { guided = false } = {}) {
+    const isVideo = t.item.mediaType === "video";
+    const preview = isVideo ? null : URL.createObjectURL(file);
+    setStatus(t.resultKey, { status: "analyzing", phase: isVideo ? "scanning" : "uploading", preview, startedAt: Date.now() });
     try {
       let blobs;
       let scan = null;
@@ -278,111 +300,151 @@ export default function AutoInspection({ unitCount, modelSequence, modelLabelMap
         } else {
           blobs = await extractFrames(file);
         }
-        setStatus(task.resultKey, { phase: "analyzing" });
       } else {
         blobs = [await downscaleImage(file)];
       }
+      setStatus(t.resultKey, { phase: "analyzing" });
       if (!blobs.length) throw new Error("Could not read that clip — please try again.");
-      const data = await uploadItem(task.item.id, task.model, blobs, { scan, guided: isVideo && guided });
-      // data.status is Gemini's own field (ready/fault/unclear — only
-      // meaningful for the readiness-indicator item), separate from this
-      // card's pending/analyzing/pass/fail/error status below. Rename it on
-      // the way in so the spread can't silently clobber ours with null.
+      const data = await uploadItem(t.item.id, t.model, blobs, { scan, guided: isVideo && guided });
+      // data.status is the readiness verdict (ready/fault/unclear), separate
+      // from this check's own pending/analyzing/pass/fail status.
       const { status: readinessStatus, ...rest } = data;
-      // A low-confidence read gets routed to manual review regardless of
-      // what it claims passed/failed — Gemini's own stated uncertainty
-      // shouldn't silently auto-fill a safety-relevant audit field. This is
-      // the actual enforcement of the confidence score the UI already
-      // displayed but, until now, never acted on.
-      // An "unclear" readiness clip is a retake, and its notes already say
-      // exactly what to film — shown as they are, not as a confidence issue.
+      // A low-confidence read goes to manual review whatever it claims — the
+      // AI's own uncertainty shouldn't silently fill a safety-relevant field.
+      // An "unclear" readiness clip is a retake; its notes say what to film.
       const unclear = readinessStatus === "unclear";
       const lowConfidence = !unclear && typeof data.confidence === "number" && data.confidence < MIN_CONFIDENCE;
       const status = unclear || lowConfidence ? "needs_review" : data.passed ? "pass" : "fail";
       const notes = lowConfidence
-        ? `Low AI confidence — please check this one yourself. (AI said: "${data.notes || "no detail given"}")`
+        ? `The AI wasn't sure about this one — please check it yourself. (It read: "${data.notes || "no detail given"}")`
         : data.notes;
-      setStatus(task.resultKey, { ...rest, notes, readinessStatus, status });
+      setStatus(t.resultKey, { ...rest, notes, readinessStatus, status });
     } catch (err) {
-      setStatus(task.resultKey, { status: "error", notes: err instanceof Error ? err.message : "Analysis failed" });
+      setStatus(t.resultKey, { status: "error", notes: err instanceof Error ? err.message : "Analysis failed" });
     }
   }
 
-  // Escape hatch for a single stubborn item — previously the only way past
-  // a bad/repeated read was "Back to manual", which discarded every other
-  // already-good result for that unit too. Recorded with no result data at
-  // all so handleAutoInspectionComplete's pass/fail-only check leaves the
-  // corresponding question for the responder to answer manually.
-  function handleSkip(task) {
-    setStatus(task.resultKey, { status: "skipped", notes: undefined, mediaUrl: undefined, confidence: undefined });
+  // Escape hatch for one stubborn check: recorded with no result, so its
+  // question is left for the responder to answer by hand.
+  function handleSkip(t) {
+    setStatus(t.resultKey, { status: "skipped", notes: undefined, mediaUrl: undefined, confidence: undefined });
   }
 
-  const byUnit = new Map();
-  for (const t of tasks) {
-    if (!byUnit.has(t.unit)) byUnit.set(t.unit, []);
-    byUnit.get(t.unit).push(t);
-  }
+  const unitLabel = (t) => {
+    const model = modelLabelMap?.[t.model];
+    return `AED ${t.unit}${model ? ` · ${model}` : ""}`;
+  };
+  const multiUnit = (unitCount || 1) > 1;
 
   return (
-    <div className="inspect">
-      <div className="inspect-progress">
-        <div className="inspect-progress-row">
-          <span>Items scanned</span>
-          <span className="tabular">
-            {doneCount}/{tasks.length}
+    <div className="scan" ref={topRef}>
+      <div className="scan-head">
+        <div className="scan-head-row">
+          <div className="scan-head-title">
+            <span className="scan-head-kicker">AI inspection</span>
+            <span className="scan-head-unit">{showSummary ? "All checks done" : unitLabel(task)}</span>
+            {!showSummary && serialByUnit?.[task.unit - 1] && <span className="scan-head-sn">SN {serialByUnit[task.unit - 1]}</span>}
+          </div>
+          <span className="scan-head-count">
+            <b>{doneCount}</b>/{tasks.length}
           </span>
         </div>
-        <div className="inspect-progress-track">
-          <div className="inspect-progress-fill" style={{ width: `${pct}%` }} />
+        <div className="scan-segs" aria-hidden="true">
+          {tasks.map((t, i) => {
+            const st = results[t.resultKey]?.status || "pending";
+            return <span key={t.resultKey} className={`scan-seg is-${st}${i === current ? " is-current" : ""}`} />;
+          })}
         </div>
       </div>
 
-      {[...byUnit.entries()].map(([unit, unitTasks]) => (
-        <div key={unit} className="inspect-unit-group">
-          {byUnit.size > 1 && (
-            <div className="unit-banner">
-              <span className="unit-banner-id">
-                AED ({unit}){modelLabelMap?.[unitTasks[0].model] ? ` — ${modelLabelMap[unitTasks[0].model]}` : ""}
-              </span>
-              {serialByUnit?.[unit - 1] && <span className="unit-banner-serial">SN {serialByUnit[unit - 1]}</span>}
-            </div>
-          )}
-          <div className="inspect-grid">
-            {unitTasks.map((task) => (
-              <InspectItemCard key={task.resultKey} task={task} result={results[task.resultKey]} onCapture={handleCapture} onSkip={handleSkip} />
-            ))}
-          </div>
-        </div>
-      ))}
+      {showSummary ? (
+        <ScanSummary tasks={tasks} results={results} unitLabel={unitLabel} onUse={() => onComplete(results)} onOpen={goTo} />
+      ) : (
+        <ActiveCheck
+          key={task.resultKey}
+          task={task}
+          index={current}
+          total={tasks.length}
+          unitTag={multiUnit ? `AED ${task.unit}` : null}
+          result={results[task.resultKey]}
+          onCapture={handleCapture}
+          onSkip={handleSkip}
+          onNext={goNext}
+          isLastOpen={tasks.filter((t) => !DONE.includes(results[t.resultKey]?.status)).length <= 1}
+        />
+      )}
 
-      <div className="inspect-actions">
+      <div className="scan-list-head">Checklist</div>
+      <ol className="scan-list">
+        {tasks.map((t, i) => {
+          const st = results[t.resultKey]?.status || "pending";
+          return (
+            <li key={t.resultKey}>
+              <button type="button" className={`scan-list-item is-${st}${i === current && !showSummary ? " is-current" : ""}`} onClick={() => goTo(i)}>
+                <span className="scan-list-dot">{st === "pass" ? "✓" : st === "fail" || st === "error" ? "!" : st === "needs_review" ? "?" : st === "skipped" ? "–" : i + 1}</span>
+                <span className="scan-list-text">
+                  <span className="scan-list-title">{t.item.title}</span>
+                  {multiUnit && <span className="scan-list-unit">{unitLabel(t)}</span>}
+                </span>
+                <span className="scan-list-state">{STATE_WORD[st]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="scan-actions">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
-          Back to manual
+          Answer manually instead
         </button>
-        <button type="button" className="btn btn-primary" disabled={!allDone} onClick={() => onComplete(results)}>
-          {allDone ? "Use these results" : `Scan ${tasks.length - doneCount} more item(s)`}
-        </button>
+        {allDone && !showSummary && (
+          <button type="button" className="btn btn-primary" onClick={() => goTo(tasks.length)}>
+            Review results
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function InspectItemCard({ task, result, onCapture, onSkip }) {
+const STATE_WORD = {
+  pending: "",
+  analyzing: "Checking…",
+  pass: "Passed",
+  fail: "Needs attention",
+  error: "Try again",
+  needs_review: "Check by hand",
+  skipped: "Skipped",
+};
+
+const TIPS = {
+  image: [
+    ["frame", "Fill the frame"],
+    ["glare", "Avoid glare"],
+    ["steady", "Hold steady"],
+  ],
+  video: [
+    ["timer", "10 seconds"],
+    ["frame", "Light in the circle"],
+    ["steady", "Hold steady"],
+  ],
+};
+
+function ActiveCheck({ task, index, total, unitTag, result, onCapture, onSkip, onNext, isLastOpen }) {
   const { item } = task;
   const inputRef = useRef(null);
   const [showCamera, setShowCamera] = useState(false);
-  const [useUploadFallback, setUseUploadFallback] = useState(false);
-  // { message, blob } — a captured photo that failed the pre-upload
-  // quality heuristic, held here so the responder can retake it or send it
-  // to Gemini anyway rather than being blocked outright.
+  // { message, blob } — a capture that failed the quick quality check, held
+  // so the responder can retake it or send it anyway.
   const [qualityWarning, setQualityWarning] = useState(null);
   const status = result?.status || "pending";
-  const busy = status === "analyzing";
-  const icon = ITEM_ICON[item.id];
-  const canSkip = status === "fail" || status === "error" || status === "needs_review";
+  const isVideo = item.mediaType === "video";
+  const example = primaryExampleFor(item.id, task.model);
+  const fault = faultExampleFor(item.id, task.model);
+  const hasResult = ["pass", "fail", "needs_review", "error", "skipped"].includes(status);
 
   async function processCapture(blob, captureInfo) {
-    if (item.mediaType === "image") {
+    if (!isVideo) {
       const warning = await assessImageQuality(blob);
       if (warning) {
         setQualityWarning({ message: warning, blob });
@@ -392,156 +454,327 @@ function InspectItemCard({ task, result, onCapture, onSkip }) {
     onCapture(task, blob, captureInfo);
   }
 
-  function handleBlobCaptured(blob, captureInfo) {
-    setShowCamera(false);
-    processCapture(blob, captureInfo);
+  function openCamera() {
+    // No getUserMedia (insecure context, old webview): straight to the
+    // system picker rather than a camera panel that can only show an error.
+    if (hasCamera()) setShowCamera(true);
+    else inputRef.current?.click();
   }
 
   return (
-    <div className={`inspect-card inspect-card-${status}`}>
-      <div className="inspect-card-head">
-        {icon ? (
-          // eslint-disable-next-line @next/next/no-img-element -- static bundled icon
-          <img src={icon} alt="" className="inspect-card-icon" />
-        ) : (
-          <CameraGlyph video={item.mediaType === "video"} />
-        )}
-        <div className="inspect-card-title">
-          <div className="inspect-card-name">{item.title}</div>
-          <div className="inspect-card-desc">{item.description}</div>
-        </div>
-        <StatusGlyph status={status} />
+    <section className={`scan-card is-${status}`} aria-live="polite">
+      <div className="scan-card-top">
+        <span className="scan-card-icon">
+          <CheckIcon id={item.id} />
+        </span>
+        <span className="scan-card-step">
+          Check {index + 1} of {total}
+        </span>
+        {unitTag && <span className="scan-card-unit">{unitTag}</span>}
       </div>
+      <h3 className="scan-card-title">{item.title}</h3>
+      <p className="scan-card-text">{INSTRUCTION[item.id] || item.description}</p>
 
-      <ItemReferencePhoto itemId={item.id} model={task.model} />
+      <input
+        ref={inputRef}
+        type="file"
+        accept={isVideo ? "video/*" : "image/*"}
+        capture="environment"
+        className="inspect-file-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) processCapture(file);
+        }}
+      />
 
-      {result?.mediaUrl && (
-        <div className="inspect-card-thumb">
-          {/* eslint-disable-next-line @next/next/no-img-element -- captured photo/frame, not a build-time asset */}
-          <img src={result.mediaUrl} alt="" />
+      {showCamera ? (
+        <div className="scan-camera">
+          <LiveCamera
+            mediaType={item.mediaType}
+            guidance={videoGuidanceFor(item.id, task.model)}
+            onCapture={(blob, info) => {
+              setShowCamera(false);
+              processCapture(blob, info);
+            }}
+            onCancel={() => setShowCamera(false)}
+          />
         </div>
-      )}
-
-      {result?.notes && (status === "pass" || status === "fail" || status === "error" || status === "needs_review") && (
-        <p className={`inspect-card-notes ${status === "pass" ? "ok" : status === "needs_review" ? "warn" : "bad"}`}>
-          {result.notes}
-          {typeof result.confidence === "number" && (
-            <span className="inspect-card-conf"> · {Math.round(result.confidence * 100)}% confidence</span>
-          )}
-        </p>
-      )}
-
-      {status === "skipped" && <p className="inspect-card-notes neutral">Skipped — you&apos;ll answer this one manually.</p>}
-
-      {qualityWarning ? (
-        <div className="inspect-quality-warning">
-          <p>{qualityWarning.message}</p>
-          <div className="inspect-card-btn-row">
-            <button type="button" className="btn btn-ghost inspect-card-btn" onClick={() => setQualityWarning(null)}>
-              Retake
+      ) : qualityWarning ? (
+        <div className="scan-verdict is-needs_review">
+          <VerdictHead tone="needs_review" title="Let's retake that" />
+          <p className="scan-verdict-notes">{qualityWarning.message}</p>
+          <div className="scan-cta-col">
+            <button
+              type="button"
+              className="btn btn-primary scan-cta"
+              onClick={() => {
+                setQualityWarning(null);
+                openCamera();
+              }}
+            >
+              Retake the photo
             </button>
             <button
               type="button"
-              className="inspect-card-upload-link"
+              className="scan-link"
               onClick={() => {
                 const blob = qualityWarning.blob;
                 setQualityWarning(null);
                 onCapture(task, blob);
               }}
             >
-              Analyze it anyway
+              Use it anyway
             </button>
           </div>
         </div>
-      ) : showCamera ? (
-        <LiveCamera
-          mediaType={item.mediaType}
-          guidance={videoGuidanceFor(item.id, task.model)}
-          onCapture={handleBlobCaptured}
-          onCancel={() => setShowCamera(false)}
-        />
+      ) : status === "analyzing" ? (
+        <AnalysisProgress result={result} isVideo={isVideo} />
+      ) : hasResult ? (
+        <div className={`scan-verdict is-${status}`}>
+          <VerdictHead tone={status} title={VERDICT_TITLE[status](item.title)} />
+          {(result?.mediaUrl || result?.preview) && (
+            <div className="scan-verdict-shot">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the responder's own capture */}
+              <img src={result.mediaUrl || result.preview} alt="Your photo" />
+            </div>
+          )}
+          {result?.expiry_date && <p className="scan-verdict-read">Date read: <b>{result.expiry_date}</b></p>}
+          {result?.notes && <p className="scan-verdict-notes">{result.notes}</p>}
+          {status === "skipped" && <p className="scan-verdict-notes">You&apos;ll answer this one yourself in the form.</p>}
+          <div className="scan-cta-col">
+            <button type="button" className="btn btn-primary scan-cta" onClick={onNext}>
+              {isLastOpen && status !== "error" ? "See results" : "Next check"}
+              <ArrowIcon />
+            </button>
+            <div className="scan-link-row">
+              <button type="button" className="scan-link" onClick={openCamera}>
+                {isVideo ? "Film again" : "Retake"}
+              </button>
+              {(status === "fail" || status === "error" || status === "needs_review") && (
+                <button type="button" className="scan-link" onClick={() => onSkip(task)}>
+                  Skip — I&apos;ll answer it myself
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
         <>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={item.mediaType === "video" ? "video/*" : "image/*"}
-            capture="environment"
-            className="inspect-file-input"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) processCapture(file);
-            }}
-          />
-          <div className="inspect-card-btn-row">
-            <button
-              type="button"
-              className="btn btn-ghost inspect-card-btn"
-              disabled={busy}
-              onClick={() => {
-                // getUserMedia needs a real (or localhost) secure context —
-                // if it's simply not present, skip straight to the file
-                // picker instead of showing a live-camera panel that can
-                // only ever show its own error state.
-                if (hasCamera()) setShowCamera(true);
-                else inputRef.current?.click();
-              }}
-            >
-              {busy ? (result?.phase === "scanning" ? "Checking the light…" : "Analysing…") : status === "pending" ? (item.mediaType === "video" ? "Record video" : "Take live photo") : "Retake"}
+          {example ? (
+            <div className="scan-example">
+              <ReferenceFigure example={example} zoomable caption priority />
+              {fault && fault !== example && (
+                <details className="scan-fault">
+                  <summary>What a problem looks like</summary>
+                  <ReferenceFigure example={fault} zoomable caption />
+                </details>
+              )}
+            </div>
+          ) : (
+            <p className="scan-noexample">We don&apos;t have an example photo for this model yet — just follow the instruction above.</p>
+          )}
+          <ul className="scan-tips">
+            {TIPS[isVideo ? "video" : "image"].map(([icon, text]) => (
+              <li key={text}>
+                <TipIcon id={icon} />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <div className="scan-cta-col">
+            <button type="button" className="btn btn-primary scan-cta" onClick={openCamera}>
+              {isVideo ? <VideoIcon /> : <CameraIcon />}
+              {isVideo ? "Film the light" : "Take the photo"}
             </button>
-            {hasCamera() && !useUploadFallback && (
-              <button
-                type="button"
-                className="inspect-card-upload-link"
-                disabled={busy}
-                onClick={() => {
-                  setUseUploadFallback(true);
-                  inputRef.current?.click();
-                }}
-              >
-                or upload a file instead
+            <div className="scan-link-row">
+              <button type="button" className="scan-link" onClick={() => inputRef.current?.click()}>
+                {isVideo ? "Upload a video instead" : "Upload a photo instead"}
               </button>
-            )}
-            {canSkip && (
-              <button type="button" className="inspect-card-upload-link" disabled={busy} onClick={() => onSkip(task)}>
-                Skip — I&apos;ll answer manually
+              <button type="button" className="scan-link" onClick={() => onSkip(task)}>
+                Skip this check
               </button>
-            )}
+            </div>
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+const VERDICT_TITLE = {
+  pass: () => "Looks good",
+  fail: () => "Needs attention",
+  needs_review: () => "Please check this one yourself",
+  error: () => "We couldn't read that",
+  skipped: () => "Skipped",
+};
+
+function VerdictHead({ tone, title }) {
+  return (
+    <div className="scan-verdict-head">
+      <span className={`scan-verdict-badge is-${tone}`} aria-hidden="true">
+        {tone === "pass" ? "✓" : tone === "fail" || tone === "error" ? "!" : tone === "skipped" ? "–" : "?"}
+      </span>
+      <span className="scan-verdict-title">{title}</span>
     </div>
   );
 }
 
-function ItemReferencePhoto({ itemId, model }) {
-  if (itemId === "readiness_indicator") return <ReadinessReferencePhoto model={model} />;
-  const kind = ITEM_REFERENCE_KIND[itemId];
-  if (!kind || !model) return null;
-  return <FieldReferencePhoto models={[model]} kind={kind} />;
+// The Inspector's analysis screen: what's happening, step by step, so a
+// 5-15 s wait reads as work being done rather than a frozen page.
+function AnalysisProgress({ result, isVideo }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 400);
+    return () => clearInterval(t);
+  }, []);
+  const elapsed = (now - (result?.startedAt || now)) / 1000;
+  const steps = isVideo
+    ? ["Scanning every frame for the light", "Sending the clearest frames", "Checking the light against this model"]
+    : ["Uploading your photo", "Reading the label", "Checking it against this model"];
+  const phaseIndex = result?.phase === "analyzing" ? (elapsed > 4 ? 2 : 1) : 0;
+  return (
+    <div className="scan-analyzing">
+      {result?.preview && (
+        <div className="scan-analyzing-shot">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the responder's own capture */}
+          <img src={result.preview} alt="" />
+          <span className="scan-analyzing-sweep" aria-hidden="true" />
+        </div>
+      )}
+      <ol className="scan-analyzing-steps">
+        {steps.map((s, i) => (
+          <li key={s} className={i < phaseIndex ? "is-done" : i === phaseIndex ? "is-active" : ""}>
+            <span className="scan-analyzing-dot" aria-hidden="true" />
+            {s}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
-function CameraGlyph({ video }) {
+function ScanSummary({ tasks, results, unitLabel, onUse, onOpen }) {
+  const count = (s) => tasks.filter((t) => results[t.resultKey]?.status === s).length;
+  const passed = count("pass");
+  const flagged = count("fail");
+  const manual = count("needs_review") + count("skipped") + count("error");
   return (
-    <svg className="inspect-card-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      {video ? (
-        <path d="M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm12 4 4-2v8l-4-2v-4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      ) : (
-        <>
-          <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-          <circle cx="12" cy="13" r="3.2" stroke="currentColor" strokeWidth="1.6" />
-        </>
+    <section className="scan-card scan-summary">
+      <div className="scan-summary-ring" aria-hidden="true">
+        <span>{passed}</span>
+        <small>of {tasks.length}</small>
+      </div>
+      <h3 className="scan-card-title">Inspection complete</h3>
+      <p className="scan-card-text">
+        {passed} passed{flagged ? `, ${flagged} need${flagged === 1 ? "s" : ""} attention` : ""}
+        {manual ? `, ${manual} to answer yourself` : ""}. We&apos;ll fill these into your audit — you can still change any answer.
+      </p>
+      {flagged > 0 && (
+        <ul className="scan-summary-flags">
+          {tasks
+            .map((t, i) => ({ t, i }))
+            .filter(({ t }) => results[t.resultKey]?.status === "fail")
+            .map(({ t, i }) => (
+              <li key={t.resultKey}>
+                <button type="button" onClick={() => onOpen(i)}>
+                  <b>{t.item.title}</b> · {unitLabel(t)}
+                </button>
+              </li>
+            ))}
+        </ul>
       )}
+      <button type="button" className="btn btn-primary scan-cta" onClick={onUse}>
+        Use these results
+        <ArrowIcon />
+      </button>
+    </section>
+  );
+}
+
+function CheckIcon({ id }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
+  if (id === "readiness_indicator")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" />
+      </svg>
+    );
+  if (id === "battery_expiry_date" || id === "battery_attached")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <rect x="3" y="7" width="16" height="10" rx="2" />
+        <path d="M21 10.5v3M7 10v4M10.5 10v4" />
+      </svg>
+    );
+  if (id === "pads_connected")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 24 24" {...p}>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 9h16M9 3v4M15 3v4M8 13h3" />
     </svg>
   );
 }
 
-function StatusGlyph({ status }) {
-  if (status === "pass") return <span className="inspect-status-glyph ok">✓</span>;
-  if (status === "fail" || status === "error") return <span className="inspect-status-glyph bad">!</span>;
-  if (status === "needs_review") return <span className="inspect-status-glyph warn">?</span>;
-  if (status === "skipped") return <span className="inspect-status-glyph neutral">–</span>;
-  if (status === "analyzing") return <span className="inspect-status-glyph spin" aria-hidden />;
-  return null;
+function TipIcon({ id }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+  if (id === "glare")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    );
+  if (id === "steady")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-2a2 2 0 0 0-4 0" />
+      </svg>
+    );
+  if (id === "timer")
+    return (
+      <svg viewBox="0 0 24 24" {...p}>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2.5M9 2h6" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 24 24" {...p}>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+      <circle cx="12" cy="13" r="3.2" />
+    </svg>
+  );
+}
+
+function VideoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
 }
