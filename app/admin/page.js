@@ -8,6 +8,7 @@ import { prizeLabel, prizeRequiresDelivery } from "@/lib/prizes";
 import ScoreTrendChart from "@/components/ScoreTrendChart";
 import LogoutButton from "./LogoutButton";
 import DeleteSubmissionButton from "./DeleteSubmissionButton";
+import { buildHotelBoard } from "@/lib/hotelBoard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +19,14 @@ export default async function AdminPage() {
   const authed = await isAdminAuthed();
   if (!authed) redirect("/admin/login");
 
-  const schema = await getFormSchema();
-  const submissions = await listSubmissionsFull();
+  const [schema, submissions, board] = await Promise.all([
+    getFormSchema(),
+    listSubmissionsFull(),
+    buildHotelBoard().catch((err) => {
+      console.error("Hotel board failed:", err);
+      return null;
+    }),
+  ]);
   const agg = aggregateSubmissions(schema, submissions);
   const rows = submissions; // already has everything the table needs
 
@@ -31,10 +38,31 @@ export default async function AdminPage() {
           <p style={{ color: "var(--ink-soft)", fontSize: ".9rem" }}>{rows.length} audit{rows.length === 1 ? "" : "s"} received</p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <Link href="/admin/hotels" className="btn btn-primary">Hotel calling list &rarr;</Link>
           <Link href="/admin/builder" className="btn btn-ghost">Edit form &rarr;</Link>
           <LogoutButton />
         </div>
       </div>
+
+      {board && (
+        <Link href="/admin/hotels" className="campaign-banner">
+          <div className="campaign-banner-figure">
+            <span className="tabular">{board.kpis.completed}</span>
+            <small>/ {board.kpis.total} hotels completed</small>
+          </div>
+          <div className="campaign-banner-bar">
+            <div style={{ width: `${board.kpis.completedPct}%` }} />
+          </div>
+          <div className="campaign-banner-meta">
+            <span><strong>{board.kpis.completedPct}%</strong> done</span>
+            <span><strong>{board.kpis.daysLeft}</strong> days left</span>
+            <span><strong>{board.kpis.due}</strong> due to call</span>
+            <span><strong>{board.kpis.opened + board.kpis.started}</strong> opened, not finished</span>
+            <span><strong>{board.kpis.salesLeads}</strong> sales leads</span>
+            <span className="campaign-banner-go">Open calling list &rarr;</span>
+          </div>
+        </Link>
+      )}
 
       {rows.length === 0 ? (
         <div className="empty-note" style={{ marginTop: 24 }}>

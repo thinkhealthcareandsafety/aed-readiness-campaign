@@ -28,6 +28,25 @@ services:
         sync: false
       - key: MONGODB_URI
         sync: false
+      # --- Hotel calling list (all optional) ---
+      # Address hotels' personal links point at, e.g. https://<campaign host>.
+      - key: PUBLIC_BASE_URL
+        sync: false
+      # Last day of the push (YYYY-MM-DD); drives "days left" and "need N/day".
+      - key: CAMPAIGN_END_DATE
+        sync: false
+      # AED SmartX feed: https://smartxb2c-server-singapore.onrender.com and
+      # the same value as CAMPAIGN_API_KEY on the SmartX server.
+      - key: SMARTX_API_URL
+        sync: false
+      - key: SMARTX_API_KEY
+        sync: false
+      # The inspection platform's engine (aed-scan-service), same values as
+      # on smartxb2c-server. Photo checks use it; unset = this app's own AI.
+      - key: CV_SERVICE_URL
+        sync: false
+      - key: CV_SERVICE_TOKEN
+        sync: false
     disk:
       name: aed-data
       mountPath: /var/data

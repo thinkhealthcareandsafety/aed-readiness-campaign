@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { getChecklistItem } from "@/lib/inspectionChecklist";
 import { analyzeChecklistItem, DailyLimitReached } from "@/lib/inspectionGemini";
 import { checkRateLimit } from "@/lib/rateLimiter";
+import { scanServiceHandles, analyzeWithScanService } from "@/lib/scanService";
 
 // Same persisted-volume convention as app/api/admin/upload/route.js — see
 // app/api/uploads/[filename]/route.js for how these are served back out.
@@ -75,8 +76,19 @@ export async function POST(request) {
   const guided = isVideoItem && formData.get("guided") === "1";
 
   let result;
+  // Photo checks: the inspection platform's engine first (lib/scanService.js),
+  // this app's own engine if it's unset, down, or out of quota.
+  if (scanServiceHandles(itemId)) {
+    try {
+      result = await analyzeWithScanService(itemId, media, aedModel);
+      console.log(JSON.stringify({ event: "inspection.engine", engine: "platform", itemId, passed: result.passed, overrides: result.meta?.overrides || [] }));
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "inspection.engine_fallback", itemId, error: String(err?.message || err).slice(0, 200) }));
+      result = null;
+    }
+  }
   try {
-    result = await analyzeChecklistItem(itemId, media, aedModel, { scan, guided });
+    if (!result) result = await analyzeChecklistItem(itemId, media, aedModel, { scan, guided });
   } catch (err) {
     if (err instanceof DailyLimitReached) {
       return NextResponse.json(
@@ -99,7 +111,9 @@ export async function POST(request) {
   // missing or out of range. Always saving frame 1 could show a dark,
   // inconclusive moment even when the verdict was correctly based on a flash
   // caught later in the clip.
-  const { key_frame_index, ...publicResult } = result;
+  // meta/profile are the platform engine's audit trail (model, tokens,
+  // overrides) — logged above, not sent to the hotel's browser.
+  const { key_frame_index, meta, profile, ...publicResult } = result;
   const frameIndex =
     Number.isInteger(key_frame_index) && key_frame_index >= 1 && key_frame_index <= buffers.length
       ? key_frame_index - 1

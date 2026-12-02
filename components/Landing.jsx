@@ -188,7 +188,7 @@ const WHY_CARDS = [
   },
 ];
 
-export default function Landing() {
+export default function Landing({ hotelName = null }) {
   const [howRef, howClass] = useReveal();
   const [giftRef, giftClass] = useReveal();
   const [whyRef, whyClass] = useReveal();
@@ -231,6 +231,14 @@ export default function Landing() {
         <div className="landing-hero-tint" aria-hidden="true" />
         <div className="landing-hero-inner">
           <div className="landing-hero-copy">
+            {hotelName ? (
+              <p className="landing-invite">
+                <span className="landing-invite-dot" aria-hidden="true" />
+                <span>
+                  Personal invitation for <strong>{hotelName}</strong>
+                </span>
+              </p>
+            ) : null}
             <span className="landing-eyebrow">Think Health &middot; AED Readiness Campaign</span>
             <h1 className="landing-h1">Is your property&rsquo;s AED truly ready to save a life today?</h1>
             <p className="landing-lead">

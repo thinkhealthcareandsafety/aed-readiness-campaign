@@ -99,6 +99,14 @@ function findQuestionByFieldRole(schema, role) {
 const DRAFT_KEY = "aed-audit-draft-v1";
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // older than this, treat it as abandoned rather than resuming it
 
+function readRef() {
+  try {
+    return localStorage.getItem(REF_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
 function loadDraft() {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
@@ -111,7 +119,22 @@ function loadDraft() {
   }
 }
 
-export default function AuditWizard({ schema, detectedCity }) {
+// The hotel's personal campaign link (?h=<hotel key>), remembered so a
+// responder who comes back later through the plain URL is still credited to
+// the hotel the team invited.
+const REF_KEY = "aed-campaign-ref-v1";
+
+function pingCampaign(h, e) {
+  try {
+    const body = JSON.stringify({ h, e });
+    if (navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));
+    else fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true });
+  } catch {
+    // tracking is best-effort only
+  }
+}
+
+export default function AuditWizard({ schema, detectedCity, campaignHotel = null }) {
   const router = useRouter();
   // Starts at the server-detected (IP-geolocated, or "Pune" on localhost)
   // city; the picker lets the responder override it if they're auditing a
@@ -169,8 +192,46 @@ export default function AuditWizard({ schema, detectedCity }) {
       // mid-form can read as data loss even though it isn't.
       if (draft.answers && Object.keys(draft.answers).length > 0) setShowResumeToast(true);
     }
+    // A personal link names the hotel: fill it in so the responder never
+    // has to find their property in a list of 160.
+    if (campaignHotel) {
+      const hotelQ = schema.sections.flatMap((sec) => sec.questions).find((q) => q.fieldRole === "hotel");
+      const otherOpt = hotelQ?.options.find((o) => o.allowFreeText);
+      const answer = campaignHotel.optionValue
+        ? { value: campaignHotel.optionValue, freeText: "" }
+        : otherOpt && campaignHotel.name
+          ? { value: otherOpt.value, freeText: campaignHotel.name }
+          : null;
+      if (hotelQ && answer) setAnswersRaw((a) => ({ ...a, [hotelQ.id]: answer }));
+      try {
+        localStorage.setItem(REF_KEY, campaignHotel.key);
+        const seen = `aed-ref-opened-${campaignHotel.key}`;
+        if (!sessionStorage.getItem(seen)) {
+          sessionStorage.setItem(seen, "1");
+          pingCampaign(campaignHotel.key, "open");
+        }
+      } catch {
+        pingCampaign(campaignHotel.key, "open");
+      }
+    }
     setDraftRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount, like the draft restore above
   }, []);
+
+  // First step past the contact details: the hotel has really started.
+  useEffect(() => {
+    if (stepIndex < 1) return;
+    try {
+      const ref = localStorage.getItem(REF_KEY);
+      const seen = ref && `aed-ref-started-${ref}`;
+      if (ref && !sessionStorage.getItem(seen)) {
+        sessionStorage.setItem(seen, "1");
+        pingCampaign(ref, "start");
+      }
+    } catch {
+      // best-effort only
+    }
+  }, [stepIndex]);
 
   useEffect(() => {
     if (!showResumeToast) return;
@@ -462,7 +523,7 @@ export default function AuditWizard({ schema, detectedCity }) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers }),
+          body: JSON.stringify({ answers, ref: readRef() }),
         },
         30000 // the actual submission does real work server-side (scoring, prize pick, a DB write) — longer budget than the courtesy email check above
       );
@@ -473,6 +534,7 @@ export default function AuditWizard({ schema, detectedCity }) {
       if (!res.ok) throw new Error(data?.error || "Submission failed");
       try {
         localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(REF_KEY);
       } catch {
         // best-effort cleanup only
       }
@@ -524,7 +586,7 @@ export default function AuditWizard({ schema, detectedCity }) {
       {/* Marketing/landing content only belongs on the very first step —
           once the responder starts answering, it should never resurface
           above every subsequent step of a 14-step form. */}
-      {stepIndex === 0 && <Landing />}
+      {stepIndex === 0 && <Landing hotelName={campaignHotel?.name || null} />}
       <div className="wizard-page" id="audit">
         <div className="wizard-topbar">
           <div className="brandrow">
