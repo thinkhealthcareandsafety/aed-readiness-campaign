@@ -25,7 +25,7 @@ const BRAND_STRIP = [
 const PRIZE_SHORT_LABEL = {
   pads: "Electrode pads",
   battery: "Battery pack",
-  stretcher: "Stretcher",
+  buyaed_voucher: "₹500 voucher",
   first_aid_kit: "Response kit",
   aedsmartx: "SmartX, 1 year",
 };

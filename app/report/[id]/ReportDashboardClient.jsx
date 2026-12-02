@@ -76,6 +76,7 @@ export default function ReportDashboardClient({
   name,
   hasAED,
   wonPrizeLabel,
+  wonPrizeNote,
   needsDelivery,
   deliverySaved,
   deliveryAddress,
@@ -252,7 +253,7 @@ export default function ReportDashboardClient({
           <div className="prize-icon">🎁</div>
           <div className="prize-info">
             <h4>Prize Unlocked: {wonPrizeLabel}</h4>
-            <p>Our AED readiness team will follow up directly regarding your subscription setup.</p>
+            <p>{wonPrizeNote || "Our AED readiness team will follow up directly."}</p>
           </div>
         </div>
       )}
