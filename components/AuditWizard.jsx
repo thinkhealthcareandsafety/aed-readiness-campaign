@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { QBlock, RadioGroup, CheckboxList, IconRadioGrid, IconCheckboxGrid, IconQuantityGrid, TextInput, Select, TabSelect, LinearScale, qblockLabelId } from "@/components/fields";
 import { OptionImage, isPhotoUrl } from "@/components/OptionImage";
 import { FieldReferencePhoto, ImageLightbox, referenceKindFor, unitNumberFromLabel, photoForModel } from "@/components/ReferenceGuide";
+import ReferenceFigure from "@/components/ReferenceFigure";
+import { primaryExampleFor } from "@/lib/referenceExamples";
 import AutoInspection from "@/components/AutoInspection";
 import { HotelSelect } from "@/components/HotelSelect";
 import { logoForHotel } from "@/lib/hotelBrands";
@@ -1001,6 +1003,61 @@ function aedAgeMessage(status) {
   };
 }
 
+// Each AED provides for children in exactly one way, per its manufacturer:
+// the FRx takes an Infant/Child Key; the HS1 an infant/child pads cartridge;
+// ZOLL, Powerheart, Defibtech and Physio-Control units a separate pack of
+// child pads. Offering "Child key" or "Paediatric mode" for a unit that can't
+// have one only confuses the responder (and scores a provision that can't
+// exist), so the question shows that unit's real provision and "none".
+// Unknown and "Other" models keep every option.
+const CHILD_PROVISION = { frx: "key", hs1: "pads", zollPlus: "pads", g5: "pads", defibtech: "pads", crPlus: "pads", lp1000: "pads" };
+const CHILD_PROVISION_SUB = {
+  frx: "Blue key with a pink ring, kept with the AED",
+  hs1: "Infant/child SMART Pads cartridge — look for the teddy bear",
+  zollPlus: "Pedi-padz II — a separate pack of child pads",
+  g5: "Pediatric pads pack, kept beside the AED",
+  defibtech: "Child/infant pads pack (DDP-200P), light blue",
+  crPlus: "Infant/child reduced-energy electrodes",
+  lp1000: "Infant/child reduced-energy electrodes",
+};
+
+function childQuestionLabel(question, model) {
+  const unit = unitNumberFromLabel(question.label);
+  const suffix = unit != null ? ` for AED (${unit})` : "";
+  if (CHILD_PROVISION[model] === "key") return `Is there an Infant/Child Key${suffix}?`;
+  if (CHILD_PROVISION[model] === "pads") return `Are there paediatric (child) pads${suffix}?`;
+  return question.label;
+}
+
+function childOptionsFor(options, model) {
+  const provision = CHILD_PROVISION[model];
+  if (!provision) return options;
+  const photo = primaryExampleFor("child", model)?.src;
+  return options
+    .filter((o) => o.value === provision || o.value === "no")
+    .map((o) =>
+      o.value === provision
+        ? { ...o, label: provision === "key" ? "Yes — child key" : "Yes — child pads", sub: CHILD_PROVISION_SUB[model], imageUrl: photo || o.imageUrl }
+        : { ...o, label: "No — adult only", sub: provision === "key" ? "No child key with this AED" : "Only adult pads with this AED" }
+    );
+}
+
+// The Inspector's marked-up photo for a per-unit field (serial, battery and
+// pads dates) when it has one for this unit's model; the older thumbnail row
+// otherwise (Physio-Control and "Other" units).
+const FIELD_EXAMPLE_ITEM = { serial: "serial_number", battery: "battery_expiry_date", pads: "pads_expiry_date" };
+function UnitFieldReference({ kind, models }) {
+  const model = models?.length === 1 ? models[0] : null;
+  const example = model && FIELD_EXAMPLE_ITEM[kind] ? primaryExampleFor(FIELD_EXAMPLE_ITEM[kind], model) : null;
+  if (!example) return <FieldReferencePhoto models={models} kind={kind} />;
+  return (
+    <div className="field-example">
+      <span className="field-example-label">Where to find it</span>
+      <ReferenceFigure example={example} zoomable caption />
+    </div>
+  );
+}
+
 // Placeholder examples are only worth showing where a field actually has a
 // format a responder could get wrong (email, phone, serial number) — that's
 // the real enterprise-form convention (Stripe's "you@example.com", etc.),
@@ -1186,7 +1243,7 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
                 placeholder={placeholder}
               />
             )}
-            {refKind && <FieldReferencePhoto models={refModels} kind={refKind} />}
+            {refKind && <UnitFieldReference models={refModels} kind={refKind} />}
             {serialFormatInvalid && (
               <div className="callout warn" style={{ marginTop: 10 }}>
                 {`This doesn't match this model's usual serial format: ${serialFormatHint}. Double-check it against the label.`}
@@ -1215,7 +1272,7 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
               onChange={(v) => setAnswer(question.id, v)}
               ariaLabelledby={qblockLabelId(question.id)}
             />
-            {refKind && <FieldReferencePhoto models={refModels} kind={refKind} />}
+            {refKind && <UnitFieldReference models={refModels} kind={refKind} />}
           </div>
         </QBlock>
       </>
@@ -1316,20 +1373,23 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
   }
 
   if (question.type === "radio") {
+    const childModel = refKind === "child" ? unitModelFor(question, aedModelSequence || []) : null;
+    const options = refKind === "child" ? childOptionsFor(question.options, childModel) : question.options;
     const val = answers[question.id]?.value || "";
-    const selectedOpt = question.options.find((o) => o.value === val);
+    const selectedOpt = options.find((o) => o.value === val);
+    const shownValue = selectedOpt ? val : "";
     return (
       <>
         {aiBadge}
-        <QBlock label={question.label} required={question.required} points={max || null} hint={question.hint}>
+        <QBlock label={refKind === "child" ? childQuestionLabel(question, childModel) : question.label} required={question.required} points={max || null} hint={question.hint}>
           {hasImages ? (
             <IconRadioGrid
               name={name}
-              value={val}
+              value={shownValue}
               onChange={(v) => setRadioAnswer(question, v)}
-              wide={question.options.length <= 2}
-              pair={question.options.length === 2 && !question.options.some((o) => o.sub)}
-              items={question.options.map((o) => {
+              wide={options.length <= 2}
+              pair={options.length === 2 && !options.some((o) => o.sub)}
+              items={options.map((o) => {
                 const src = resolvedOptionImage(o);
                 return {
                   value: o.value,
@@ -1357,7 +1417,7 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
               />
             </div>
           )}
-          {refKind === "child" && <FieldReferencePhoto models={refModels} kind="child" />}
+          {refKind === "child" && !CHILD_PROVISION[childModel] && <FieldReferencePhoto models={refModels} kind="child" />}
           <ImageLightbox item={zoomPreview} kind="photo" labelKey="caption" onClose={() => setZoomPreview(null)} />
         </QBlock>
       </>
