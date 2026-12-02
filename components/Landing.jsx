@@ -279,7 +279,7 @@ export default function Landing({ hotelName = null }) {
                   onEnded={() => setDemoPlaying(false)}
                 />
                 {!demoPlaying && (
-                  <button type="button" className="landing-preview-play" onClick={playDemo} aria-label="Watch the AED Readiness demo, 1 minute 24 seconds">
+                  <button type="button" className="landing-preview-play" onClick={playDemo} aria-label="Watch the AED Readiness demo, 2 minutes">
                     <PlayIcon />
                   </button>
                 )}
@@ -287,7 +287,7 @@ export default function Landing({ hotelName = null }) {
               {!demoPlaying && (
                 <div className="landing-preview-caption" aria-hidden="true">
                   <span>Watch the demo</span>
-                  <i>1:24</i>
+                  <i>2:00</i>
                 </div>
               )}
             </div>
