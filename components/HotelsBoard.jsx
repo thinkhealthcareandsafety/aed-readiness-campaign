@@ -886,6 +886,7 @@ function SmartxBlock({ row, orgs, onSave }) {
         <>
           <p>
             <strong>{sx.name}</strong>
+            {sx.parent && <span className="hb-dim"> · in the {sx.parent} account</span>}
             {sx.matched === "auto" && sx.score != null && sx.score < 1 && <span className="hb-dim"> · matched by name</span>}
             <br />
             {sx.aeds} AED{sx.aeds === 1 ? "" : "s"}
@@ -906,6 +907,7 @@ function SmartxBlock({ row, orgs, onSave }) {
               <li key={o.id}>
                 <button type="button" onClick={() => setLink(o.id)}>
                   {o.name}
+                  {o.parent && <span className="hb-dim"> · {o.parent}</span>}
                   {o.city && <span className="hb-dim"> · {o.city}</span>}
                 </button>
               </li>
