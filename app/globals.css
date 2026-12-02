@@ -2995,3 +2995,13 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .dp-cancel { flex: 0 0 auto; height: 52px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--line-strong); background: #fff; font-family: inherit; font-size: .98rem; font-weight: 700; color: var(--ink); cursor: pointer; }
 .dp-done { flex: 1; height: 52px; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font-family: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; box-shadow: 0 10px 22px -12px rgba(217, 118, 28, .9); }
 .dp-done:disabled { background: #e9e5dc; color: var(--ink-soft); box-shadow: none; cursor: default; }
+
+/* Gift value reveal on the win screen */
+.pw-value { margin: 14px auto 12px; max-width: 340px; padding: 16px 18px; border-radius: 20px; background: linear-gradient(180deg, #fffdf8, #f7efdd); box-shadow: 0 0 0 1px rgba(201, 162, 90, .45); }
+.pw-value-k { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #9c7631; }
+.pw-value-v { margin: 2px 0 0; font-family: var(--font-display); font-size: clamp(34px, 10vw, 42px); font-weight: 600; line-height: 1.05; color: #1e3f3d; letter-spacing: -.02em; }
+.pw-value-math { margin: 6px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-soft); }
+.pw-value-list { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(201, 162, 90, .35); text-align: left; display: grid; gap: 7px; }
+.pw-value-list li { position: relative; padding-left: 24px; font-size: 13.5px; line-height: 1.35; color: var(--ink); }
+.pw-value-list li::before { content: ""; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #2f5d5a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 10px no-repeat; }
+.pw-card.is-revealed .pw-win-stage { width: min(200px, 52vw); }

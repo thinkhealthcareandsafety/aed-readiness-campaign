@@ -827,7 +827,7 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
         )}
       </div>
       {wonPrize && submittedId && (
-        <PrizeWheel prize={wonPrize} onDone={() => router.push(`/report/${submittedId}`)} />
+        <PrizeWheel prize={wonPrize} aedCount={aedModelSequence.length} onDone={() => router.push(`/report/${submittedId}`)} />
       )}
     </>
   );

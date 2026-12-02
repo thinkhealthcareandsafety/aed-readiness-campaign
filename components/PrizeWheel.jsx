@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PRIZES } from "@/lib/prizes";
+import { PRIZES, SMARTX_PER_AED_PER_DAY, VOUCHER_VALUE, smartxYearValue, formatInr } from "@/lib/prizes";
 
 const N = PRIZES.length;
 const SLICE_DEG = 360 / N;
@@ -159,9 +159,39 @@ function Wheel({ angle, spinning, reducedMotion }) {
   );
 }
 
+function PrizeValue({ prize, aedCount }) {
+  const n = Math.max(1, aedCount || 1);
+  if (prize === "aedsmartx") {
+    return (
+      <div className="pw-value">
+        <p className="pw-value-k">Worth</p>
+        <p className="pw-value-v">{formatInr(smartxYearValue(n))}</p>
+        <p className="pw-value-math">
+          {`${formatInr(SMARTX_PER_AED_PER_DAY)} per AED per day × ${n} AED${n > 1 ? "s" : ""} × 365 days — yours free`}
+        </p>
+        <ul className="pw-value-list">
+          <li>Pad and battery expiry alerts before anything lapses</li>
+          <li>Guided monthly inspections on any phone</li>
+          <li>One readiness dashboard for every AED you own</li>
+        </ul>
+      </div>
+    );
+  }
+  if (prize === "buyaed_voucher") {
+    return (
+      <div className="pw-value">
+        <p className="pw-value-k">Worth</p>
+        <p className="pw-value-v">{formatInr(VOUCHER_VALUE)}</p>
+        <p className="pw-value-math">Off your next BuyAEDIndia order: pads, batteries, AEDs or accessories</p>
+      </div>
+    );
+  }
+  return null;
+}
+
 // The prize was decided server-side at submission (app/api/submissions/
 // route.js). This only lands the wheel on that pre-decided slice.
-export default function PrizeWheel({ prize, onDone }) {
+export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
   const [angle, setAngle] = useState(0);
   const [started, setStarted] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -223,10 +253,13 @@ export default function PrizeWheel({ prize, onDone }) {
               </div>
             </div>
             <p className="pw-win-name">{win.label}</p>
+            <PrizeValue prize={prize} aedCount={aedCount} />
             <p className="pw-win-note">
               {prize === "aedsmartx"
-                ? "Our team will call to set up your AEDSmartX subscription."
-                : "Our team will call to arrange delivery."}
+                ? "Our team will call to set it up for your property."
+                : prize === "buyaed_voucher"
+                  ? "Our team will send your voucher code."
+                  : "Our team will call to arrange delivery."}
             </p>
             <button type="button" className="pw-cta" onClick={() => onDone?.()}>
               See your readiness report

@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { getSubmission, getFormSchema } from "@/lib/db";
-import { scoreSubmission, expandUnitQuestions } from "@/lib/genericScoring";
+import { scoreSubmission, expandUnitQuestions, getAedModelSequence } from "@/lib/genericScoring";
 import { buildQuestionRows, buildUnitSummaries, finalObservation } from "@/lib/reportInsights";
-import { prizeLabel, prizeRequiresDelivery } from "@/lib/prizes";
+import { prizeLabel, prizeRequiresDelivery, prizeNote } from "@/lib/prizes";
 import { formatCertificateNumber } from "@/lib/certificateNumber";
 import ReportDashboardClient from "./ReportDashboardClient";
 
@@ -20,6 +20,7 @@ export default async function ReportPage({ params }) {
   const name = `${submission.first_name || ""} ${submission.last_name || ""}`.trim();
   const hasAED = submission.has_aed !== "no";
   const wonPrizeLabel = prizeLabel(submission.prize);
+  const wonPrizeNote = prizeNote(submission.prize, getAedModelSequence(schema, submission.answers).length);
   const needsDelivery = prizeRequiresDelivery(submission.prize);
   const deliverySaved = needsDelivery && !!submission.delivery_submitted_at;
   const deliveryAddress = deliverySaved
@@ -69,6 +70,7 @@ export default async function ReportPage({ params }) {
       name={name}
       hasAED={hasAED}
       wonPrizeLabel={wonPrizeLabel}
+      wonPrizeNote={wonPrizeNote}
       needsDelivery={needsDelivery}
       deliverySaved={deliverySaved}
       deliveryAddress={deliveryAddress}
