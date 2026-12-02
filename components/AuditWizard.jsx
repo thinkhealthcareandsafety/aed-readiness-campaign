@@ -6,6 +6,7 @@ import { QBlock, RadioGroup, CheckboxList, IconRadioGrid, IconCheckboxGrid, Icon
 import { OptionImage, isPhotoUrl } from "@/components/OptionImage";
 import { FieldReferencePhoto, ImageLightbox, referenceKindFor, unitNumberFromLabel, photoForModel } from "@/components/ReferenceGuide";
 import ReferenceFigure from "@/components/ReferenceFigure";
+import DatePicker from "@/components/DatePicker";
 import { primaryExampleFor } from "@/lib/referenceExamples";
 import AutoInspection from "@/components/AutoInspection";
 import { HotelSelect } from "@/components/HotelSelect";
@@ -1077,6 +1078,15 @@ const IDENTITY_PLACEHOLDERS = {
 // interactive element inside a <label> is never forwarded the label's own
 // "activate the wrapped control" click, by spec, regardless of where else
 // the click bubbles.
+// Real photos for options whose stored image is still a placeholder
+// pictogram. Keyed by the stored URL so the live form data stays untouched.
+const OPTION_PHOTO_OVERRIDE = {
+  "/icons/track-app-b.svg": "/options/track-aedsmartx.jpg",
+  "/icons/track-app-a.svg": "/options/track-software.jpg",
+  "/icons/track-manual.svg": "/options/track-manual.jpg",
+  "/icons/track-none.svg": "/options/track-none.jpg",
+};
+
 function ZoomableOptionArt({ src, alt, onZoom }) {
   const photo = isPhotoUrl(src);
   return (
@@ -1165,7 +1175,7 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
         return photoForModel(perUnitModel, notAttachedKind) || GENERIC_NOT_ATTACHED_ICON[refKind] || o.imageUrl;
       }
     }
-    return o.imageUrl;
+    return OPTION_PHOTO_OVERRIDE[o.imageUrl] || o.imageUrl;
   }
   const serialValue = answers[question.id];
   // Only flagged once the field has something in it — an empty required
@@ -1266,10 +1276,10 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
         {aiBadge}
         <QBlock label={question.label} required={question.required} hint={question.hint} fieldId={question.id}>
           <div className={refKind ? "field-with-ref" : undefined}>
-            <TextInput
-              type="date"
+            <DatePicker
               value={answers[question.id] || ""}
               onChange={(v) => setAnswer(question.id, v)}
+              title={question.label.replace(/^select\s+/i, "")}
               ariaLabelledby={qblockLabelId(question.id)}
             />
             {refKind && <UnitFieldReference models={refModels} kind={refKind} />}
