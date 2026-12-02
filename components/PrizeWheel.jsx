@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PRIZES, SMARTX_PER_AED_PER_DAY, VOUCHER_VALUE, smartxYearValue, formatInr } from "@/lib/prizes";
+import { PRIZES, WHEEL_SLICES, SMARTX_PER_AED_PER_DAY, VOUCHER_VALUE, smartxYearValue, formatInr } from "@/lib/prizes";
 
-const N = PRIZES.length;
+const SLICES = WHEEL_SLICES.map((id) => PRIZES.find((p) => p.id === id));
+const N = SLICES.length;
 const SLICE_DEG = 360 / N;
 const SPIN_MS = 5600;
 const SPIN_TURNS = 7;
@@ -81,7 +82,7 @@ function CheckIcon() {
   );
 }
 
-function Wheel({ angle, spinning, reducedMotion }) {
+export function Wheel({ angle = 0, spinning = false, reducedMotion = false }) {
   return (
     <svg
       viewBox="0 0 340 340"
@@ -98,8 +99,8 @@ function Wheel({ angle, spinning, reducedMotion }) {
           <stop offset="55%" stopColor="#000" stopOpacity="0" />
           <stop offset="100%" stopColor="#7a5a1c" stopOpacity=".07" />
         </radialGradient>
-        {PRIZES.map((p, i) => (
-          <path key={p.id} id={`pw-arc-${i}`} d={labelArc(i)} />
+        {SLICES.map((p, i) => (
+          <path key={i} id={`pw-arc-${i}`} d={labelArc(i)} />
         ))}
         <clipPath id="pwPhotoClip">
           <circle cx={C} cy={C - PHOTO_R} r="33" />
@@ -111,19 +112,19 @@ function Wheel({ angle, spinning, reducedMotion }) {
       <circle cx={C} cy={C} r="166.5" fill="none" stroke={GOLD} strokeOpacity=".55" strokeWidth="1" />
 
       {/* Wedges */}
-      {PRIZES.map((p, i) => (
-        <path key={p.id} d={slicePath(i)} fill={WEDGE[i % WEDGE.length]} />
+      {SLICES.map((p, i) => (
+        <path key={i} d={slicePath(i)} fill={WEDGE[i % WEDGE.length]} />
       ))}
       <circle cx={C} cy={C} r={R} fill="url(#pwWedgeShade)" />
-      {PRIZES.map((p, i) => {
+      {SLICES.map((p, i) => {
         const [x, y] = polar(i * SLICE_DEG, R);
-        return <line key={`${p.id}-d`} x1={C} y1={C} x2={x} y2={y} stroke={GOLD} strokeWidth="1.4" strokeOpacity=".85" />;
+        return <line key={`d${i}`} x1={C} y1={C} x2={x} y2={y} stroke={GOLD} strokeWidth="1.4" strokeOpacity=".85" />;
       })}
       <circle cx={C} cy={C} r={R} fill="none" stroke={GOLD} strokeWidth="2.5" />
 
       {/* Photo discs + engraved labels */}
-      {PRIZES.map((p, i) => (
-        <g key={`${p.id}-m`} transform={`rotate(${i * SLICE_DEG + SLICE_DEG / 2} ${C} ${C})`}>
+      {SLICES.map((p, i) => (
+        <g key={`m${i}`} transform={`rotate(${i * SLICE_DEG + SLICE_DEG / 2} ${C} ${C})`}>
           <circle cx={C} cy={C - PHOTO_R + 1.5} r="37" fill="#5a4a2a" opacity=".08" />
           <circle cx={C} cy={C - PHOTO_R} r="36" fill="#fff" stroke="#eadfc8" strokeWidth="1" />
           <image
@@ -137,8 +138,8 @@ function Wheel({ angle, spinning, reducedMotion }) {
           />
         </g>
       ))}
-      {PRIZES.map((p, i) => (
-        <text key={`${p.id}-t`} className="pw-wheel-label">
+      {SLICES.map((p, i) => (
+        <text key={`t${i}`} className="pw-wheel-label">
           <textPath href={`#pw-arc-${i}`} startOffset="50%" textAnchor="middle">
             {(p.short || p.label).toUpperCase()}
           </textPath>
@@ -197,8 +198,9 @@ export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
   const [revealed, setRevealed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  const winIndex = Math.max(0, PRIZES.findIndex((p) => p.id === prize));
-  const win = PRIZES[winIndex];
+  // Land on a middle slice of the winning gift, not always the first one.
+  const winIndex = prize === "buyaed_voucher" ? 3 : 2;
+  const win = PRIZES.find((p) => p.id === prize) || SLICES[winIndex];
 
   useEffect(() => {
     // prefers-reduced-motion is only readable on the client.
@@ -279,7 +281,7 @@ export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
                 Audit received
               </p>
               <h2 className="pw-title">A thank-you gift for your team</h2>
-              <p className="pw-sub">Five gifts, equal odds. One spin per audit.</p>
+              <p className="pw-sub">Every audit wins: a free year of AEDSmartX or ₹500 off at BuyAEDIndia.</p>
             </div>
 
             <div className="pw-stage">
@@ -317,11 +319,34 @@ export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
               {spinning ? "Spinning…" : "Spin the wheel"}
             </button>
             <p className="pw-foot" aria-live="polite">
-              {spinning ? "Good luck." : "Every gift is yours to keep."}
+              {spinning ? "Good luck." : "One spin per audit."}
             </p>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// Non-interactive copy for the landing page.
+export function StaticWheel() {
+  return (
+    <div className="pw-stage pw-stage-static">
+      <span className="pw-stage-shadow" aria-hidden="true" />
+      <Wheel />
+      <span className="pw-gloss" aria-hidden="true" />
+      <div className="pw-pointer" aria-hidden="true">
+        <svg viewBox="0 0 36 44">
+          <path d="M18 42 5.5 15.5A13.5 13.5 0 1 1 30.5 15.5Z" fill="#c9a25a" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="18" cy="13.5" r="4.2" fill="#1e3f3d" />
+        </svg>
+      </div>
+      <span className="pw-hub" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20.5s-7.5-4.4-7.5-10.1A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.5 2.7c0 5.7-7.5 10.1-7.5 10.1Z" />
+          <path d="M6.2 12.4h3.1l1.4-2.6 2.2 4.6 1.4-2h3.5" />
+        </svg>
+      </span>
     </div>
   );
 }

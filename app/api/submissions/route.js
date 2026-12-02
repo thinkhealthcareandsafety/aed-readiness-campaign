@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { insertSubmission, listSubmissions, getFormSchema, getSubmissionByEmail } from "@/lib/db";
 import { scoreSubmission, extractIdentity, validateAnswers, resolveDerivedAnswers, expandUnitQuestions, reconcileLinkedSelections } from "@/lib/genericScoring";
 import { isAdminAuthed } from "@/lib/adminAuth";
-import { PRIZES } from "@/lib/prizes";
+import { pickPrize } from "@/lib/prizes";
 import { HOTEL_KEY_PATTERN } from "@/lib/hotelMatch";
 
 export async function POST(request) {
@@ -61,7 +61,7 @@ export async function POST(request) {
   // maintaining a unit, not for filling out the form, so a "no AED
   // installed" response never wins anything (prize stays null and the
   // wizard skips the wheel entirely — see AuditWizard.jsx's submit()).
-  const prize = identity.hasAED === "yes" ? PRIZES[crypto.randomInt(PRIZES.length)].id : null;
+  const prize = identity.hasAED === "yes" ? pickPrize((n) => crypto.randomInt(n)) : null;
 
   // The hotel's personal link (?h=...), so the calling list can credit the
   // audit to the right hotel even if the responder picked a different
