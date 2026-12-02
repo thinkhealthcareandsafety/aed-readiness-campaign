@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PRIZES } from "@/lib/prizes";
+import { StaticWheel } from "@/components/PrizeWheel";
 
 // Recognizable, real hotel-brand marks the property picker already resolves
 // hotels against (see lib/hotelBrands.js / public/hotel-logos/) — shown here
@@ -17,20 +18,7 @@ const BRAND_STRIP = [
   { logo: "/hotel-logos/renaissance.png", name: "Renaissance" },
 ];
 
-// Short (1-2 word) labels for the decorative hero wheel's 74px tiles — the
-// real PRIZES[].label strings ("Replacement electrode pads") don't fit that
-// space. Presentation-only and local to this component: lib/prizes.js stays
-// untouched since POST /api/submissions' random index is contracted to its
-// exact order and label text.
-const PRIZE_SHORT_LABEL = {
-  pads: "Electrode pads",
-  battery: "Battery pack",
-  buyaed_voucher: "₹500 voucher",
-  first_aid_kit: "Response kit",
-  aedsmartx: "SmartX, 1 year",
-};
 
-const WHEEL_SEG = 360 / PRIZES.length;
 
 // IntersectionObserver-driven scroll reveal: a section starts slightly
 // lowered and faded, then settles into place the first time it crosses into
@@ -346,7 +334,7 @@ export default function Landing({ hotelName = null }) {
               <span className="landing-eyebrow">Spin to win</span>
               <h2 className="landing-h2">Finish your checkup, spin the wheel</h2>
             </div>
-            <p>Every completed audit gets one guaranteed spin — equal odds, zero hassle, and our team handles delivery right to your door.</p>
+            <p>Every completed audit wins: a free year of AEDSmartX (₹10 per AED per day, on us) or ₹500 off your next BuyAEDIndia order.</p>
           </div>
           <div className="landing-gift-grid">
             {PRIZES.map((p, i) => (
@@ -355,6 +343,7 @@ export default function Landing({ hotelName = null }) {
                 <img src={p.image} alt={p.label} />
                 <span className="landing-gift-card-tile-num">{String(i + 1).padStart(2, "0")}</span>
                 <p>{p.label}</p>
+                {p.blurb && <span className="landing-gift-card-tile-blurb">{p.blurb}</span>}
               </div>
             ))}
           </div>
@@ -409,47 +398,12 @@ export default function Landing({ hotelName = null }) {
                 <span className="landing-gift-card-meta">1 spin &middot; {PRIZES.length} gifts</span>
               </div>
 
-              <div className="landing-hero-wheel" aria-hidden="true">
-                <div className="landing-hero-wheel-pointer" />
-                <div className="landing-hero-wheel-ring" />
-                <div className="landing-hero-wheel-disc" />
-                <div className="landing-hero-wheel-innerline" />
-                <div className="landing-hero-wheel-face">
-                  <div className="landing-hero-wheel-spin">
-                    <div className="landing-hero-wheel-wedges" />
-                    {PRIZES.map((p, i) => (
-                      <div
-                        key={`div-${p.id}`}
-                        className="landing-hero-wheel-divider"
-                        style={{ transform: `rotate(${i * WHEEL_SEG}deg)` }}
-                      />
-                    ))}
-                    {PRIZES.map((p, i) => {
-                      const c = i * WHEEL_SEG + WHEEL_SEG / 2;
-                      return (
-                        <div key={p.id} className="landing-hero-wheel-slot" style={{ transform: `rotate(${c}deg)` }}>
-                          <div
-                            className="landing-hero-wheel-tile"
-                            style={{ transform: `translate(-50%, -50%) translateY(-76px) rotate(${-c}deg)` }}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative tile photo inside a fixed-size non-interactive graphic */}
-                            <img src={p.image} alt="" className="landing-hero-wheel-photo" />
-                            <span className="landing-hero-wheel-label">{PRIZE_SHORT_LABEL[p.id] || p.label}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="landing-hero-wheel-hub">
-                  <span className="landing-hero-wheel-hub-dot" />
-                </div>
-              </div>
+              <StaticWheel />
 
               <p className="landing-gift-card-tagline">
                 Finish the checkup,
                 <br />
-                spin for a free gift
+                win a free gift
               </p>
 
               <div className="landing-gift-card-thumbs">

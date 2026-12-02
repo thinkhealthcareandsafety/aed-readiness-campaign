@@ -3005,3 +3005,9 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .pw-value-list li { position: relative; padding-left: 24px; font-size: 13.5px; line-height: 1.35; color: var(--ink); }
 .pw-value-list li::before { content: ""; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #2f5d5a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 10px no-repeat; }
 .pw-card.is-revealed .pw-win-stage { width: min(200px, 52vw); }
+
+/* Landing: the real (static) prize wheel inside the gift card */
+.landing-gift-card .pw-stage-static { width: min(280px, 72vw); margin: 22px auto 10px; animation: none; }
+.landing-gift-card .pw-stage-static .pw-hub { animation: none; cursor: default; }
+.landing-gift-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+.landing-gift-card-tile-blurb { display: block; margin-top: 4px; font-size: .92rem; font-weight: 700; color: #f3dca4; }
