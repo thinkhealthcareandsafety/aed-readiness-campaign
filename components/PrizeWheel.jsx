@@ -15,7 +15,7 @@ const LABEL_R = 124; // baseline radius of the curved slice label
 
 // Quiet ivory wedges split by gold hairlines: the photos and the engraved
 // labels identify each gift, so the wedges stay out of the way.
-const WEDGE = ["#ffffff", "#f7f1e5", "#ffffff", "#f7f1e5", "#fbf7ee"];
+const WEDGE = ["#ffffff", "#f7f1e5"];
 const GOLD = "#c9a25a";
 
 function polar(deg, r) {
@@ -199,7 +199,7 @@ export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
   const [reducedMotion, setReducedMotion] = useState(false);
 
   // Land on a middle slice of the winning gift, not always the first one.
-  const winIndex = prize === "buyaed_voucher" ? 3 : 2;
+  const winIndex = Math.max(0, SLICES.findIndex((p) => p.id === prize));
   const win = PRIZES.find((p) => p.id === prize) || SLICES[winIndex];
 
   useEffect(() => {
@@ -281,7 +281,7 @@ export default function PrizeWheel({ prize, onDone, aedCount = 1 }) {
                 Audit received
               </p>
               <h2 className="pw-title">A thank-you gift for your team</h2>
-              <p className="pw-sub">Every audit wins: a free year of AEDSmartX or ₹500 off at BuyAEDIndia.</p>
+              <p className="pw-sub">Six gifts on the wheel. Every completed audit wins one.</p>
             </div>
 
             <div className="pw-stage">

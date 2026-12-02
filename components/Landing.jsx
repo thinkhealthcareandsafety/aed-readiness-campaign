@@ -334,7 +334,7 @@ export default function Landing({ hotelName = null }) {
               <span className="landing-eyebrow">Spin to win</span>
               <h2 className="landing-h2">Finish your checkup, spin the wheel</h2>
             </div>
-            <p>Every completed audit wins: a free year of AEDSmartX (₹10 per AED per day, on us) or ₹500 off your next BuyAEDIndia order.</p>
+            <p>Every completed audit wins a gift: a free year of AEDSmartX, ₹500 off at BuyAEDIndia, AED pads, a battery pack, a response kit or a rescue stretcher.</p>
           </div>
           <div className="landing-gift-grid">
             {PRIZES.map((p, i) => (
