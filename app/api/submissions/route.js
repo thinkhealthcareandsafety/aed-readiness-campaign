@@ -4,6 +4,7 @@ import { insertSubmission, listSubmissions, getFormSchema, getSubmissionByEmail 
 import { scoreSubmission, extractIdentity, validateAnswers, resolveDerivedAnswers, expandUnitQuestions, reconcileLinkedSelections } from "@/lib/genericScoring";
 import { isAdminAuthed } from "@/lib/adminAuth";
 import { PRIZES } from "@/lib/prizes";
+import { HOTEL_KEY_PATTERN } from "@/lib/hotelMatch";
 
 export async function POST(request) {
   let body;
@@ -62,7 +63,12 @@ export async function POST(request) {
   // wizard skips the wheel entirely — see AuditWizard.jsx's submit()).
   const prize = identity.hasAED === "yes" ? PRIZES[crypto.randomInt(PRIZES.length)].id : null;
 
-  const id = await insertSubmission({ answers, scored, identity, prize });
+  // The hotel's personal link (?h=...), so the calling list can credit the
+  // audit to the right hotel even if the responder picked a different
+  // spelling or typed the name under "Other".
+  const campaignRef = typeof body?.ref === "string" && HOTEL_KEY_PATTERN.test(body.ref) ? body.ref : null;
+
+  const id = await insertSubmission({ answers, scored, identity, prize, campaignRef });
   return NextResponse.json({ id, prize }, { status: 201 });
 }
 

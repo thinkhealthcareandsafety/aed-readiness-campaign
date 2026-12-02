@@ -56,6 +56,39 @@ value — the live form and the score totals update automatically.
    email, phone, the AED-installed gate) so the admin submissions list and
    the section-visibility engine can find them regardless of wording changes.
 
+## Hotel calling list (`/admin/hotels`)
+
+The campaign's sales console, built for phones. Every hotel in the form's
+hotel list, plus hotels the team adds and AED SmartX hotel customers, with:
+
+- **Personal links** — `/?h=<hotel-key>` greets the hotel by name, fills in
+  the hotel, and records when it was opened and started. The audit is
+  credited to that hotel even if the responder typed another spelling.
+- **One-tap actions** — Call, WhatsApp the link (pre-written message), email,
+  copy link. Sending a link logs "Link sent" automatically.
+- **Call log** — Call not picked, Busy — call back, Follow-up done, Promised
+  to fill, Interested — send quote, Not interested, Wrong / no number. Each
+  suggests the next follow-up date; "Call now" lists everyone due.
+  "Form completed" only ever comes from a real submission.
+- **Sales signals** — each audit's AEDs with pad/battery expiry (expired, due
+  within 90 days); "Sales leads" lists hotels that need pads or batteries.
+- **AED SmartX** — with `SMARTX_API_URL` / `SMARTX_API_KEY` set, SmartX
+  customers' AEDs, expiry dates, last inspection and contacts appear on the
+  matching hotel (matched by name; "Wrong account?" to fix a match).
+- **Import contacts** (paste from Excel), **Add hotel**, **Export (CSV)**.
+
+Optional env vars: `PUBLIC_BASE_URL`, `CAMPAIGN_END_DATE` (default
+2026-12-12), `SMARTX_API_URL`, `SMARTX_API_KEY`, `CV_SERVICE_URL`,
+`CV_SERVICE_TOKEN` (see render.yaml).
+
+## AI photo checks
+
+With `CV_SERVICE_URL` / `CV_SERVICE_TOKEN` set, pad/battery expiry, battery
+attached and pads connected photos are read by the AED inspection platform's
+engine (`aed-scan-service`, the same one AED SmartX uses). If it is unset or
+fails, the app's own engine answers. The readiness-light video always uses
+the app's own scan-aware engine.
+
 ## Scoring model
 
 Nothing is fixed at "80" or "100" anymore — the point totals are whatever
