@@ -3011,3 +3011,26 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .landing-gift-card .pw-stage-static .pw-hub { animation: none; cursor: default; }
 .landing-gift-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
 .landing-gift-card-tile-blurb { display: block; margin-top: 4px; font-size: .92rem; font-weight: 700; color: #f3dca4; }
+
+/* Report: AED register (serial + expiry dates per unit) */
+.aed-reg { margin: 16px 0; padding: 18px 20px; border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.aed-reg h3 { margin: 0 0 12px; font-family: var(--font-body); font-size: 1.05rem; font-weight: 800; }
+.aed-reg-row { display: grid; grid-template-columns: 1.4fr 1.1fr 1fr 1fr; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.aed-reg-head { border-top: 0; padding-top: 0; font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.aed-reg-model { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.aed-reg-model i { font-style: normal; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--structure); color: #fff; font-size: .8rem; font-weight: 800; }
+.aed-reg-serial { font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
+.aed-reg-exp { display: flex; flex-direction: column; }
+.aed-reg-exp b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.aed-reg-exp small { font-size: .78rem; font-weight: 700; }
+.aed-reg-exp.tone-ok small { color: var(--ready); }
+.aed-reg-exp.tone-warn small { color: var(--warn); }
+.aed-reg-exp.tone-bad b, .aed-reg-exp.tone-bad small { color: var(--notready); }
+.aed-reg-none { color: var(--ink-soft); font-style: italic; font-family: var(--font-body); font-weight: 500; }
+@media (max-width: 600px) {
+  .aed-reg-head { display: none; }
+  .aed-reg-row { grid-template-columns: 1fr 1fr; row-gap: 10px; }
+  .aed-reg-model { grid-column: 1 / -1; }
+  .aed-reg-serial { grid-column: 1 / -1; }
+  .aed-reg-row [data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 2px; }
+}

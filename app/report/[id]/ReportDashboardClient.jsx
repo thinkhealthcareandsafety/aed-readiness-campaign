@@ -234,6 +234,8 @@ export default function ReportDashboardClient({
         </div>
       </div>
 
+      {unitSummaries.length > 0 && <AedRegister units={unitSummaries} />}
+
       {/* Certificate Jump Banner — the certificate itself lives at the
           bottom of a long report, easy to miss on first glance, so this
           gives an immediate, obvious way to it right where the score is. */}
@@ -607,5 +609,50 @@ export default function ReportDashboardClient({
         </p>
       </div>
     </div>
+  );
+}
+
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function ExpiryCell({ value }) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+  if (!m) return <span className="aed-reg-none">Not given</span>;
+  const days = Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - new Date()) / 86400000);
+  const tone = days < 0 ? "bad" : days <= 90 ? "warn" : "ok";
+  const note = days < 0 ? "Expired" : days <= 90 ? `${days} days left` : "Valid";
+  return (
+    <span className={`aed-reg-exp tone-${tone}`}>
+      <b>{`${+m[3]} ${MON[+m[2] - 1]} ${m[1]}`}</b>
+      <small>{note}</small>
+    </span>
+  );
+}
+
+// Every AED the hotel registered, with the serial and both expiry dates
+// exactly as entered — the facts the sales team needs, at the top.
+function AedRegister({ units }) {
+  return (
+    <section className="aed-reg">
+      <h3>Your AEDs</h3>
+      <div className="aed-reg-table" role="table">
+        <div className="aed-reg-row aed-reg-head" role="row">
+          <span role="columnheader">AED</span>
+          <span role="columnheader">Serial number</span>
+          <span role="columnheader">Battery expiry</span>
+          <span role="columnheader">Pads expiry</span>
+        </div>
+        {units.map((u) => (
+          <div className="aed-reg-row" role="row" key={u.unit}>
+            <span role="cell" className="aed-reg-model">
+              <i>{u.unit}</i>
+              {u.modelLabel || "Model not given"}
+            </span>
+            <span role="cell" className="aed-reg-serial">{u.serial || <span className="aed-reg-none">Not given</span>}</span>
+            <span role="cell" data-label="Battery"><ExpiryCell value={u.batteryExpiry} /></span>
+            <span role="cell" data-label="Pads"><ExpiryCell value={u.padsExpiry} /></span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
