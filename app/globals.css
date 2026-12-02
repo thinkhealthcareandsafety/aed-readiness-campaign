@@ -19,51 +19,10 @@
   --shadow: 0 1px 2px rgba(28, 36, 48, 0.06), 0 8px 24px rgba(28, 36, 48, 0.06);
   --font-display: var(--font-fraunces), ui-serif, "Iowan Old Style", "Palatino Linotype", "URW Palladio L", Georgia, serif;
   --font-body: var(--font-inter), -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
   --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #12161c;
-    --paper-raised: #1a2029;
-    --ink: #e7e9ec;
-    --ink-soft: #9aa3af;
-    --accent: #f0973a;
-    --accent-deep: #ffb569;
-    --accent-tint: #3a2a18;
-    --structure: #5fa39c;
-    --structure-tint: #182827;
-    --ready: #4cb37b;
-    --ready-tint: #122a20;
-    --warn: #e0b23a;
-    --warn-tint: #362b12;
-    --notready: #e27070;
-    --notready-tint: #2e1616;
-    --line: rgba(231, 233, 236, 0.14);
-    --line-strong: rgba(231, 233, 236, 0.24);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #12161c;
-  --paper-raised: #1a2029;
-  --ink: #e7e9ec;
-  --ink-soft: #9aa3af;
-  --accent: #f0973a;
-  --accent-deep: #ffb569;
-  --accent-tint: #3a2a18;
-  --structure: #5fa39c;
-  --structure-tint: #182827;
-  --ready: #4cb37b;
-  --ready-tint: #122a20;
-  --warn: #e0b23a;
-  --warn-tint: #362b12;
-  --notready: #e27070;
-  --notready-tint: #2e1616;
-  --line: rgba(231, 233, 236, 0.14);
-  --line-strong: rgba(231, 233, 236, 0.24);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
-}
 :root[data-theme="light"] {
   --paper: #f5f6f3;
   --paper-raised: #ffffff;
@@ -2520,24 +2479,6 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .landing-invite strong { font-weight: 700; }
 .landing-invite-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ready); flex-shrink: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ready) 22%, transparent); }
 
-/* The Think Health mark is navy on transparent: on the dark theme it sat
-   almost invisible on the header. A small white plate keeps the real brand
-   colours legible in both themes. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .landing-header-logo,
-  :root:not([data-theme="light"]) .wizard-topbar .brand-logo,
-  :root:not([data-theme="light"]) .admin-brand-logo {
-    background: #fff; border-radius: 8px; padding: 4px 8px; box-sizing: content-box;
-  }
-  /* Hotel brand marks come in black, navy and gold; dimmed on a dark band
-     they read as smudges. One white tone makes the strip a clean logo row. */
-  :root:not([data-theme="light"]) .landing-brand-strip-group { filter: grayscale(1) brightness(0) invert(1); opacity: .78; }
-}
-:root[data-theme="dark"] .landing-header-logo,
-:root[data-theme="dark"] .wizard-topbar .brand-logo,
-:root[data-theme="dark"] .admin-brand-logo { background: #fff; border-radius: 8px; padding: 4px 8px; box-sizing: content-box; }
-:root[data-theme="dark"] .landing-brand-strip-group { filter: grayscale(1) brightness(0) invert(1); opacity: .78; }
-
 /* ==== Hotel calling list (/admin/hotels) ================================
    Phone-first: most calls are made from a phone, so every action is a
    44px+ target, the list is single-column cards, and the detail view is a
@@ -2640,8 +2581,6 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .hb-act.call { color: var(--structure); }
 .hb-act.wa { color: #1fa855; }
 .hb-act:hover { background: var(--structure-tint); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hb-act.call { color: #7cc7c0; } }
-:root[data-theme="dark"] .hb-act.call { color: #7cc7c0; }
 
 .hb-sheet-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(10, 14, 20, .5); display: flex; align-items: flex-end; justify-content: center; animation: hbFade .15s ease; }
 .hb-sheet { width: 100%; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); border-radius: 20px 20px 0 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); animation: hbUp .2s ease; outline: none; }
