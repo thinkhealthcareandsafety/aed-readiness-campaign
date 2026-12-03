@@ -12,8 +12,88 @@ import { buildHotelBoard } from "@/lib/hotelBoard";
 
 export const dynamic = "force-dynamic";
 
-const WEAKEST_COUNT = 8;
-const LEADERBOARD_COUNT = 10;
+const WEAKEST_COUNT = 6;
+const FIRST_AUDITS = 8;
+
+const pct = (p, m) => (m > 0 ? Math.round((p / m) * 100) : 0);
+const band = (v) => (v >= 80 ? { label: "Response-ready", tone: "good" } : v >= 60 ? { label: "On track", tone: "warn" } : { label: "Needs work", tone: "bad" });
+const telHref = (p) => `tel:${String(p || "").replace(/[^\d+]/g, "")}`;
+const waHref = (p) => {
+  const d = String(p || "").replace(/\D/g, "");
+  return `https://wa.me/${d.length === 10 ? `91${d}` : d}`;
+};
+const prettyPhone = (p) => {
+  const d = String(p || "").replace(/\D/g, "");
+  const local = d.length === 12 && d.startsWith("91") ? d.slice(2) : d.length === 10 ? d : null;
+  return local ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : p;
+};
+const when = (iso) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+function AuditCard({ r, rank }) {
+  const score = pct(r.prepared_points, r.prepared_max);
+  const b = band(score);
+  const label = prizeLabel(r.prize);
+  const shipped = prizeRequiresDelivery(r.prize);
+  const name = `${r.first_name || ""} ${r.last_name || ""}`.trim();
+  return (
+    <li className="dsh-audit">
+      <div className="dsh-audit-top">
+        <div className="dsh-audit-id">
+          <h3>{r.hotel}</h3>
+          <p>
+            {when(r.created_at)}
+            {rank ? <> · Rank #{rank}</> : null}
+          </p>
+        </div>
+        <div className={`dsh-score tone-${b.tone}`}>
+          <b className="tabular">{score}%</b>
+          <span>{b.label}</span>
+        </div>
+      </div>
+
+      <div className="dsh-person">
+        <span className="dsh-avatar" aria-hidden="true">{(name || "?").slice(0, 1).toUpperCase()}</span>
+        <span className="dsh-person-text">
+          <b>{name || "Name not given"}</b>
+          <small>{[r.phone && prettyPhone(r.phone), r.email].filter(Boolean).join(" · ")}</small>
+        </span>
+      </div>
+
+      <div className="dsh-chips">
+        <span className={`dsh-chip ${r.has_aed === "yes" ? "" : "tone-bad"}`}>{r.has_aed === "yes" ? "Has AED" : "No AED on site"}</span>
+        {label && <span className="dsh-chip tone-gift">Gift: {label}</span>}
+        {shipped &&
+          (r.delivery_submitted_at ? (
+            <span className="dsh-chip tone-good" title={`${r.delivery_address1}${r.delivery_address2 ? ", " + r.delivery_address2 : ""}, ${r.delivery_city}, ${r.delivery_state} ${r.delivery_postal_code}`}>
+              Address received
+            </span>
+          ) : (
+            <span className="dsh-chip tone-warn">Awaiting address</span>
+          ))}
+      </div>
+
+      <div className="dsh-actions">
+        <Link href={`/report/${r.id}`} className="dsh-act primary">
+          Open report
+        </Link>
+        {r.phone && (
+          <a href={telHref(r.phone)} className="dsh-act">
+            Call
+          </a>
+        )}
+        {r.phone && (
+          <a href={waHref(r.phone)} target="_blank" rel="noopener noreferrer" className="dsh-act wa">
+            WhatsApp
+          </a>
+        )}
+      </div>
+      <div className="dsh-delete">
+        <DeleteSubmissionButton id={r.id} label={name || r.hotel} />
+      </div>
+    </li>
+  );
+}
 
 export default async function AdminPage() {
   const authed = await isAdminAuthed();
@@ -28,230 +108,129 @@ export default async function AdminPage() {
     }),
   ]);
   const agg = aggregateSubmissions(schema, submissions);
-  const rows = submissions; // already has everything the table needs
+  const rows = submissions; // newest first
+  const rankOf = new Map(agg.hotelLeaderboard.map((h, i) => [h.hotel, i + 1]));
+  const k = board?.kpis;
 
   return (
-    <div className="admin-page">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 12 }}>
+    <div className="admin-page dsh">
+      <header className="dsh-head">
         <div>
-          <h1 style={{ fontSize: "1.6rem" }}>Dashboard</h1>
-          <p style={{ color: "var(--ink-soft)", fontSize: ".9rem" }}>{rows.length} audit{rows.length === 1 ? "" : "s"} received</p>
+          <h1>Dashboard</h1>
+          <p>AED Readiness Campaign</p>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <Link href="/admin/hotels" className="btn btn-primary">Hotel calling list &rarr;</Link>
-          <Link href="/admin/builder" className="btn btn-ghost">Edit form &rarr;</Link>
+        <div className="dsh-head-actions">
+          <Link href="/admin/hotels" className="btn btn-primary">Calling list &rarr;</Link>
+          <Link href="/admin/builder" className="btn btn-ghost">Edit form</Link>
           <LogoutButton />
         </div>
-      </div>
+      </header>
 
-      {board && (
-        <Link href="/admin/hotels" className="campaign-banner">
-          <div className="campaign-banner-figure">
-            <span className="tabular">{board.kpis.completed}</span>
-            <small>/ {board.kpis.total} hotels completed</small>
-          </div>
-          <div className="campaign-banner-bar">
-            <div style={{ width: `${board.kpis.completedPct}%` }} />
-          </div>
-          <div className="campaign-banner-meta">
-            <span><strong>{board.kpis.completedPct}%</strong> done</span>
-            <span><strong>{board.kpis.daysLeft}</strong> days left</span>
-            <span><strong>{board.kpis.due}</strong> due to call</span>
-            <span><strong>{board.kpis.opened + board.kpis.started}</strong> opened, not finished</span>
-            <span><strong>{board.kpis.salesLeads}</strong> sales leads</span>
-            <span className="campaign-banner-go">Open calling list &rarr;</span>
-          </div>
+      <section className="dsh-summary">
+        <Link href="/admin/hotels" className="dsh-goal">
+          <p className="dsh-goal-line">
+            <strong className="tabular">{k ? k.completed : rows.length}</strong>
+            {k ? <> of <span className="tabular">{k.total}</span> hotels done</> : <> audits received</>}
+          </p>
+          {k && (
+            <>
+              <div className="dsh-bar"><i style={{ width: `${Math.max(k.completedPct, k.completed ? 2 : 0)}%` }} /></div>
+              <p className="dsh-goal-sub">
+                {k.daysLeft > 0 ? `${k.daysLeft} days left · need ${k.perDayNeeded}/day` : "Campaign ended"} · {k.salesLeads} sales lead{k.salesLeads === 1 ? "" : "s"}
+              </p>
+            </>
+          )}
         </Link>
-      )}
-
-      {rows.length === 0 ? (
-        <div className="empty-note" style={{ marginTop: 24 }}>
-          No submissions yet — analytics will appear here once audits start coming in.
+        <div className="dsh-kpis">
+          <div className="dsh-kpi">
+            <b className="tabular" style={{ color: rows.length ? barColor(agg.overview.avgPreparedPct) : undefined }}>{rows.length ? `${agg.overview.avgPreparedPct}%` : "–"}</b>
+            <span>Avg readiness score</span>
+          </div>
+          <div className="dsh-kpi">
+            <b className="tabular">{rows.length ? `${agg.overview.aedInstalledCount}/${agg.overview.count}` : "–"}</b>
+            <span>Properties with an AED</span>
+          </div>
+          <div className="dsh-kpi">
+            <b className="tabular">{agg.overview.certificateCount}</b>
+            <span>Certificates issued</span>
+          </div>
         </div>
-      ) : (
-        <>
-          <div className="stat-tiles">
-            <div className="stat-tile">
-              <div className="stat-label">Audits received</div>
-              <div className="stat-value tabular">{agg.overview.count}</div>
-            </div>
-            <div className="stat-tile">
-              <div className="stat-label">Avg PREPARED score</div>
-              <div className="stat-value tabular" style={{ color: barColor(agg.overview.avgPreparedPct) }}>
-                {agg.overview.avgPreparedPct}%
-              </div>
-            </div>
-            <div className="stat-tile">
-              <div className="stat-label">AED installed</div>
-              <div className="stat-value tabular">{agg.overview.aedInstalledPct}%</div>
-              <div className="stat-sub">{agg.overview.aedInstalledCount} of {agg.overview.count} properties</div>
-            </div>
-            <div className="stat-tile">
-              <div className="stat-label">Certificate rate</div>
-              <div className="stat-value tabular">{agg.overview.certificateRate}%</div>
-              <div className="stat-sub">{agg.overview.certificateCount} Good Samaritan Warriors</div>
-            </div>
+      </section>
+
+      <section className="dsh-section">
+        <div className="dsh-section-head">
+          <h2>Latest audits</h2>
+          <span className="dsh-count">{rows.length} received</span>
+        </div>
+        {rows.length === 0 ? (
+          <div className="dsh-empty">No audits yet. They appear here the moment a hotel submits.</div>
+        ) : (
+          <>
+            <ul className="dsh-audits">
+              {rows.slice(0, FIRST_AUDITS).map((r) => (
+                <AuditCard key={r.id} r={r} rank={rankOf.get(r.hotel)} />
+              ))}
+            </ul>
+            {rows.length > FIRST_AUDITS && (
+              <details className="dsh-more">
+                <summary>Show all {rows.length} audits</summary>
+                <ul className="dsh-audits">
+                  {rows.slice(FIRST_AUDITS).map((r) => (
+                    <AuditCard key={r.id} r={r} rank={rankOf.get(r.hotel)} />
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </section>
+
+      {rows.length > 0 && (
+        <section className="dsh-section">
+          <div className="dsh-section-head">
+            <h2>Where hotels fall short</h2>
+            <span className="dsh-count">what to sell and train next</span>
           </div>
-
-          <div className="dash-grid">
-            <div className="dash-card">
-              <h3>PREPARED section performance</h3>
-              <p className="dash-card-note">Average score per section, across every property audited.</p>
-              <div className="weak-list">
-                {agg.sectionAverages.map((s) => (
-                  <div className="weak-item" key={s.title}>
-                    <div className="row">
-                      <span className="name">{s.title}</span>
-                      <span className="val tabular">{s.avgPct}%</span>
-                    </div>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${s.avgPct}%`, background: barColor(s.avgPct) }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="dash-card">
-              <h3>Where properties struggle most</h3>
-              <p className="dash-card-note">The {WEAKEST_COUNT} lowest-scoring checks, company-wide — the most actionable list here.</p>
-              <div className="weak-list">
+          <div className="dsh-insights">
+            <div className="dsh-card">
+              <h3>Weakest checks</h3>
+              <ol className="dsh-bars">
                 {agg.weakestQuestions.slice(0, WEAKEST_COUNT).map((q) => (
-                  <div className="weak-item" key={q.label}>
-                    <div className="row">
-                      <span className="name">{q.label}</span>
-                      <span className="meta">{q.sectionTitle}</span>
+                  <li key={q.label}>
+                    <div className="dsh-bar-row">
+                      <span>{q.label}</span>
+                      <b className="tabular" style={{ color: barColor(q.avgPct) }}>{q.avgPct}%</b>
                     </div>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${q.avgPct}%`, background: barColor(q.avgPct) }} />
-                    </div>
-                    <div className="row" style={{ marginTop: 4, marginBottom: 0 }}>
-                      <span className="val tabular">{q.avgPct}% avg</span>
-                      <span className="meta">{q.responses} response{q.responses === 1 ? "" : "s"}</span>
-                    </div>
-                  </div>
+                    <div className="dsh-track"><i style={{ width: `${Math.max(q.avgPct, 2)}%`, background: barColor(q.avgPct) }} /></div>
+                  </li>
                 ))}
-              </div>
+              </ol>
+            </div>
+            <div className="dsh-card">
+              <h3>Score by section</h3>
+              <ol className="dsh-bars">
+                {[...agg.sectionAverages].sort((a, b) => a.avgPct - b.avgPct).map((s) => (
+                  <li key={s.title}>
+                    <div className="dsh-bar-row">
+                      <span>{s.title}</span>
+                      <b className="tabular" style={{ color: barColor(s.avgPct) }}>{s.avgPct}%</b>
+                    </div>
+                    <div className="dsh-track"><i style={{ width: `${Math.max(s.avgPct, 2)}%`, background: barColor(s.avgPct) }} /></div>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
-
-          <div className="dash-grid" style={{ gridTemplateColumns: agg.scoreTrend.length >= 2 ? "1.3fr 1fr" : "1fr" }}>
-            {agg.scoreTrend.length >= 2 && (
-              <div className="dash-card">
-                <h3>Average score over time</h3>
-                <p className="dash-card-note">PREPARED score, averaged across audits submitted on each day.</p>
+          {agg.scoreTrend.length >= 2 && (
+            <details className="dsh-more">
+              <summary>Average score over time</summary>
+              <div className="dsh-card" style={{ marginTop: 10 }}>
                 <ScoreTrendChart data={agg.scoreTrend} />
               </div>
-            )}
-
-            <div className="dash-card">
-              <h3>Hotel leaderboard</h3>
-              <p className="dash-card-note">Ranked by average PREPARED score.</p>
-              <div className="admin-table-wrap" style={{ marginTop: 0, border: "none" }}>
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Hotel</th>
-                      <th>Audits</th>
-                      <th>Avg PREPARED</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {agg.hotelLeaderboard.slice(0, LEADERBOARD_COUNT).map((h) => (
-                      <tr key={h.hotel}>
-                        <td style={{ whiteSpace: "normal" }}>{h.hotel}</td>
-                        <td className="tabular">{h.count}</td>
-                        <td className="tabular" style={{ color: barColor(h.avgPreparedPct), fontWeight: 700 }}>
-                          {h.avgPreparedPct}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {agg.hotelLeaderboard.length > LEADERBOARD_COUNT && (
-                <p className="dash-card-note" style={{ marginTop: 10, marginBottom: 0 }}>
-                  +{agg.hotelLeaderboard.length - LEADERBOARD_COUNT} more properties — see full list below.
-                </p>
-              )}
-            </div>
-          </div>
-        </>
+            </details>
+          )}
+        </section>
       )}
-
-      <h2 style={{ fontSize: "1.15rem", marginTop: 36, marginBottom: 4 }}>Submissions</h2>
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Submitted</th>
-              <th>Hotel</th>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>Has AED</th>
-              <th>PREPARED</th>
-              <th>Total</th>
-              <th>Prize</th>
-              <th>Delivery</th>
-              <th></th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const label = prizeLabel(r.prize);
-              const shipped = prizeRequiresDelivery(r.prize);
-              return (
-                <tr key={r.id}>
-                  <td>{new Date(r.created_at).toLocaleString()}</td>
-                  <td>{r.hotel}</td>
-                  <td>
-                    {r.first_name} {r.last_name}
-                  </td>
-                  <td>{r.email}</td>
-                  <td>{r.phone}</td>
-                  <td>{r.has_aed === "yes" ? "Yes" : "No"}</td>
-                  <td className="tabular">
-                    {r.prepared_points}/{r.prepared_max}
-                  </td>
-                  <td className="tabular">
-                    {r.total_points}/{r.total_max}
-                  </td>
-                  <td>{label || "—"}</td>
-                  <td>
-                    {!shipped ? (
-                      "—"
-                    ) : r.delivery_submitted_at ? (
-                      <span
-                        className="status-pill ready"
-                        title={`${r.delivery_address1}${r.delivery_address2 ? ", " + r.delivery_address2 : ""}, ${r.delivery_city}, ${r.delivery_state} ${r.delivery_postal_code}, ${r.delivery_country}${r.delivery_notes ? " — " + r.delivery_notes : ""}`}
-                      >
-                        Address received
-                      </span>
-                    ) : (
-                      <span className="status-pill notready">Awaiting address</span>
-                    )}
-                  </td>
-                  <td>
-                    <Link href={`/report/${r.id}`}>View report &rarr;</Link>
-                  </td>
-                  <td>
-                    <DeleteSubmissionButton id={r.id} label={`${r.first_name} ${r.last_name}`.trim() || r.hotel} />
-                  </td>
-                </tr>
-              );
-            })}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={12} style={{ textAlign: "center", color: "var(--ink-soft)", padding: "28px 12px" }}>
-                  No submissions yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
