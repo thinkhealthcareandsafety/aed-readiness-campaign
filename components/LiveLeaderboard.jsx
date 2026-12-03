@@ -59,6 +59,12 @@ export default function LiveLeaderboard({ onStart }) {
   const latest = [...rows].sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   const secs = fetchedAt && now ? Math.max(0, Math.round((now - fetchedAt) / 1000)) : 0;
   const openRank = rows.length + 1;
+  // Until enough hotels have finished, small totals ("1 property audited")
+  // undersell the campaign. Show true campaign facts instead; real totals
+  // take over from 10 audits on. Never invented numbers.
+  const early = totals.properties < 10;
+  const t = now || fetchedAt;
+  const daysLeft = totals.endsOn && t ? Math.ceil((Date.parse(`${totals.endsOn}T23:59:59+05:30`) - t) / 86400000) : null;
 
   return (
     <section className="lb" id="leaderboard" aria-labelledby="lb-title">
@@ -82,11 +88,23 @@ export default function LiveLeaderboard({ onStart }) {
           )}
         </div>
 
-        <div className="lb-stats">
-          <div><b>{data ? totals.properties : "–"}</b><span>{totals.properties === 1 ? "property audited" : "properties audited"}</span></div>
-          <div><b>{data ? totals.aeds : "–"}</b><span>{totals.aeds === 1 ? "AED checked" : "AEDs checked"}</span></div>
-          <div><b>{data ? totals.certificates : "–"}</b><span>{totals.certificates === 1 ? "certificate issued" : "certificates issued"}</span></div>
-        </div>
+        {early ? (
+          <div className="lb-stats">
+            <div><b>{totals.invited ? `${totals.invited}+` : "–"}</b><span>premium hotels in the campaign</span></div>
+            {daysLeft > 0 ? (
+              <div><b>{daysLeft}</b><span>{daysLeft === 1 ? "day left to take part" : "days left to take part"}</span></div>
+            ) : (
+              <div><b>5 min</b><span>to finish the audit</span></div>
+            )}
+            <div><b>Free</b><span>report, certificate &amp; gift</span></div>
+          </div>
+        ) : (
+          <div className="lb-stats">
+            <div><b>{totals.properties}</b><span>properties audited</span></div>
+            <div><b>{totals.aeds}</b><span>AEDs checked</span></div>
+            <div><b>{totals.certificates}</b><span>certificates issued</span></div>
+          </div>
+        )}
 
         <ol className="lb-list">
           {data == null &&
