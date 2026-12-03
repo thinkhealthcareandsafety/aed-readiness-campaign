@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PRIZES } from "@/lib/prizes";
 import { StaticWheel } from "@/components/PrizeWheel";
+import LiveLeaderboard from "@/components/LiveLeaderboard";
 
 // Recognizable, real hotel-brand marks the property picker already resolves
 // hotels against (see lib/hotelBrands.js / public/hotel-logos/) — shown here
@@ -325,6 +326,8 @@ export default function Landing({ hotelName = null }) {
           </div>
         </div>
       </section>
+
+      <LiveLeaderboard onStart={scrollToAuditSlowly} />
 
       <section className="landing-gift" ref={giftRef}>
         <div className="landing-gift-glow" aria-hidden="true" />
