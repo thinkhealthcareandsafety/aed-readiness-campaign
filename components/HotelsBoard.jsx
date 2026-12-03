@@ -32,7 +32,8 @@ const STAGES = {
 const NO_ANSWER = new Set(["call_not_picked", "busy_call_back", "wrong_number"]);
 
 const FILTERS = [
-  { id: "due", label: "Call now", test: (r) => r.due },
+  { id: "next", label: "Call next", test: (r) => r.stage !== "completed" && r.outreach.status !== "not_interested" },
+  { id: "due", label: "Follow-up due", test: (r) => r.due },
   { id: "not_contacted", label: "Not contacted", test: (r) => r.stage === "not_contacted" },
   { id: "no_answer", label: "No answer", test: (r) => r.stage !== "completed" && NO_ANSWER.has(r.outreach.status) },
   {
@@ -45,6 +46,9 @@ const FILTERS = [
   { id: "smartx", label: "On AED SmartX", test: (r) => !!r.smartx },
   { id: "all", label: "All", test: () => true },
 ];
+
+// The CEO view keeps four tabs in front; the rest live under Filters.
+const PRIMARY_TABS = ["next", "leads", "completed", "all"];
 
 const PRIORITY = { due: 0, warm: 1, not_contacted: 2, other: 3, completed: 4 };
 function priorityOf(r) {
@@ -140,7 +144,10 @@ export default function HotelsBoard({ baseUrl }) {
   const rows = useMemo(() => data?.rows || [], [data]);
   const today = data?.today || istDate();
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, rows.filter(f.test).length])), [rows]);
-  const activeFilter = filter || (counts.due > 0 ? "due" : "not_contacted");
+  const activeFilter = filter || "next";
+  const [showFilters, setShowFilters] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const extraFilters = (city ? 1 : 0) + (assignee ? 1 : 0) + (sort !== "priority" ? 1 : 0) + (PRIMARY_TABS.includes(activeFilter) ? 0 : 1);
   const cities = useMemo(() => [...new Set(rows.map((r) => r.city).filter(Boolean))].sort(), [rows]);
   const assignees = useMemo(() => [...new Set(rows.map((r) => r.outreach.assignee).filter(Boolean))].sort(), [rows]);
 
@@ -166,6 +173,7 @@ export default function HotelsBoard({ baseUrl }) {
       list = [...list].sort(
         (a, b) =>
           priorityOf(a) - priorityOf(b) ||
+          (a.contact?.phone ? 0 : 1) - (b.contact?.phone ? 0 : 1) ||
           (a.outreach.nextFollowUp || "9999").localeCompare(b.outreach.nextFollowUp || "9999") ||
           (b.needs?.total || 0) - (a.needs?.total || 0) ||
           byName(a, b)
@@ -259,113 +267,140 @@ export default function HotelsBoard({ baseUrl }) {
     <div className="hb-page">
       <BoardHeader caller={caller} setCaller={setCaller} />
 
-      <section className="hb-progress" aria-label="Campaign progress">
-        <div className="hb-progress-main">
-          <div className="hb-progress-figure">
-            <span className="hb-big tabular">{k.completed}</span>
-            <span className="hb-of tabular">/ {k.total} hotels completed</span>
+      <section className="ceo-summary" aria-label="Campaign progress">
+        <div className="ceo-goal">
+          <p className="ceo-goal-line">
+            <strong className="tabular">{k.completed}</strong> of <span className="tabular">{k.total}</span> hotels done
+          </p>
+          <div className="ceo-bar" role="progressbar" aria-valuenow={k.completedPct} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{ width: `${Math.max(k.completedPct, k.completed ? 2 : 0)}%` }} />
           </div>
-          <div className="hb-bar" role="progressbar" aria-valuenow={k.completedPct} aria-valuemin={0} aria-valuemax={100}>
-            <div style={{ width: `${Math.max(k.completedPct, k.completed ? 2 : 0)}%` }} />
-          </div>
-          <p className="hb-progress-note">
-            <strong>{k.completedPct}%</strong> done ·{" "}
+          <p className="ceo-goal-sub">
             {k.daysLeft > 0 ? (
               <>
-                <strong>{k.daysLeft}</strong> day{k.daysLeft === 1 ? "" : "s"} left (to {fmtDate(k.endDate)}) · need{" "}
-                <strong>{k.perDayNeeded}</strong>/day
+                {k.daysLeft} day{k.daysLeft === 1 ? "" : "s"} left · need {k.perDayNeeded}/day
               </>
             ) : (
-              <>campaign end date {fmtDate(k.endDate)} has passed</>
-            )}
+              <>Campaign ended {fmtDate(k.endDate)}</>
+            )}{" "}
+            · {k.callsToday} call{k.callsToday === 1 ? "" : "s"} today
           </p>
-          <Sparkline trend={k.trend} />
         </div>
-        <div className="hb-tiles">
-          <Tile label="Completed today" value={k.completedToday} />
-          <Tile label="Calls today" value={k.callsToday} />
-          <Tile label="Due to call" value={k.due} tone={k.due ? "warn" : null} onClick={() => setFilter("due")} />
-          <Tile label="Opened, not finished" value={k.opened + k.started} onClick={() => setFilter("warm")} />
-          <Tile label="Not contacted" value={k.notContacted} onClick={() => setFilter("not_contacted")} />
-          <Tile label="Sales leads" value={k.salesLeads} tone={k.salesLeads ? "good" : null} sub="pads / battery expired or due" onClick={() => setFilter("leads")} />
+        <div className="ceo-quick">
+          <button className={`ceo-q tone-warn${activeFilter === "due" ? " is-on" : ""}`} onClick={() => setFilter("due")}>
+            <b className="tabular">{counts.due}</b>
+            <span>Follow-ups due</span>
+          </button>
+          <button className={`ceo-q tone-good${activeFilter === "leads" ? " is-on" : ""}`} onClick={() => setFilter("leads")}>
+            <b className="tabular">{counts.leads}</b>
+            <span>Sales leads</span>
+          </button>
+          <button className={`ceo-q tone-info${activeFilter === "warm" ? " is-on" : ""}`} onClick={() => setFilter("warm")}>
+            <b className="tabular">{counts.warm}</b>
+            <span>Opened link, not finished</span>
+          </button>
         </div>
       </section>
 
-      <Funnel k={k} />
-
-      {data.smartx.configured ? (
-        !data.smartx.ok && (
-          <div className="hb-alert warn">
-            AED SmartX data unavailable: {data.smartx.error || "unknown error"}.{" "}
-            <button className="hb-link-btn" onClick={() => load({ fresh: true })}>Retry</button>
-          </div>
-        )
-      ) : (
-        <div className="hb-alert muted">
-          AED SmartX not connected — SmartX customers&rsquo; AEDs and expiry dates will appear here once{" "}
-          <code>SMARTX_API_URL</code> and <code>SMARTX_API_KEY</code> are set.
+      {data.smartx.configured && !data.smartx.ok && (
+        <div className="hb-alert warn">
+          AED SmartX data unavailable: {data.smartx.error || "unknown error"}.{" "}
+          <button className="hb-link-btn" onClick={() => load({ fresh: true })}>Retry</button>
         </div>
       )}
 
-      <div className="hb-tabs" role="tablist" aria-label="Which hotels">
-        {FILTERS.map((f) => (
+      <div className="ceo-tabs" role="tablist" aria-label="Which hotels">
+        {[...PRIMARY_TABS, ...(PRIMARY_TABS.includes(activeFilter) ? [] : [activeFilter])].map((id) => FILTERS.find((x) => x.id === id)).map((f) => (
           <button
             key={f.id}
             role="tab"
             aria-selected={activeFilter === f.id}
-            className={`hb-tab${activeFilter === f.id ? " is-active" : ""}`}
+            className={`ceo-tab${activeFilter === f.id ? " is-active" : ""}`}
             onClick={() => setFilter(f.id)}
           >
             {f.label}
-            <span className="hb-tab-count tabular">{counts[f.id]}</span>
+            <span className="tabular">{counts[f.id]}</span>
           </button>
         ))}
       </div>
 
-      <div className="hb-toolbar">
-        <input
-          type="search"
-          className="hb-search"
-          placeholder="Search hotel, city, contact or phone"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search"
-        />
-        <select className="hb-select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
-          <option value="">All cities</option>
-          {cities.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select className="hb-select" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assigned to">
-          <option value="">Anyone</option>
-          <option value="__none">Unassigned</option>
-          {assignees.map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
-        <select className="hb-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-          <option value="priority">Who to call next</option>
-          <option value="name">Name A–Z</option>
-          <option value="city">City</option>
-          <option value="updated">Recently updated</option>
-        </select>
-        <div className="hb-toolbar-actions">
-          <button className="btn btn-ghost hb-sm" onClick={() => setPanel("add")}>+ Add hotel</button>
-          <button className="btn btn-ghost hb-sm" onClick={() => setPanel("import")}>Import contacts</button>
-          {/* A file download, not a page: a plain navigation, not <Link>. */}
-          <button className="btn btn-ghost hb-sm" onClick={() => (window.location.href = "/api/admin/hotels/export")}>
-            Export Excel (CSV)
+      <div className="ceo-toolbar">
+        <label className="ceo-search">
+          <SearchIcon />
+          <input type="search" placeholder="Search hotel, person or phone" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+        </label>
+        <button className={`ceo-tool${showFilters || extraFilters ? " is-on" : ""}`} onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}>
+          Filters{extraFilters ? <span className="ceo-badge">{extraFilters}</span> : null}
+        </button>
+        <div className="ceo-menu-wrap">
+          <button className="ceo-tool" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="More actions">
+            •••
           </button>
-          <button className="btn btn-ghost hb-sm" onClick={() => load({ fresh: true })} disabled={refreshing}>
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </button>
+          {menu && (
+            <div className="ceo-menu" role="menu" onClick={() => setMenu(false)}>
+              <button role="menuitem" onClick={() => setPanel("add")}>+ Add hotel</button>
+              <button role="menuitem" onClick={() => setPanel("import")}>Import contacts</button>
+              {/* A file download, not a page: a plain navigation, not <Link>. */}
+              <button role="menuitem" onClick={() => (window.location.href = "/api/admin/hotels/export")}>Export to Excel</button>
+              <button role="menuitem" onClick={() => load({ fresh: true })} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh now"}</button>
+            </div>
+          )}
         </div>
       </div>
 
+      {showFilters && (
+        <div className="ceo-filters">
+          <div className="ceo-filter-chips">
+            {FILTERS.filter((f) => !PRIMARY_TABS.includes(f.id)).map((f) => (
+              <button key={f.id} className={`ceo-chip${activeFilter === f.id ? " is-on" : ""}`} onClick={() => setFilter(activeFilter === f.id ? "next" : f.id)}>
+                {f.label} <span className="tabular">{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ceo-filter-selects">
+            <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
+              <option value="">All cities</option>
+              {cities.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assigned to">
+              <option value="">Anyone</option>
+              <option value="__none">Unassigned</option>
+              {assignees.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+              <option value="priority">Who to call first</option>
+              <option value="name">Name A–Z</option>
+              <option value="city">City</option>
+              <option value="updated">Recently updated</option>
+            </select>
+          </div>
+          {extraFilters > 0 && (
+            <button className="hb-link-btn" onClick={() => (setCity(""), setAssignee(""), setSort("priority"), setFilter("next"))}>
+              Clear filters
+            </button>
+          )}
+          <details className="ceo-details">
+            <summary>Campaign details</summary>
+            <div className="hb-tiles">
+              <Tile label="Completed today" value={k.completedToday} />
+              <Tile label="Calls today" value={k.callsToday} />
+              <Tile label="Not contacted" value={k.notContacted} onClick={() => setFilter("not_contacted")} />
+              <Tile label="Opened, not finished" value={k.opened + k.started} onClick={() => setFilter("warm")} />
+            </div>
+            <Sparkline trend={k.trend} />
+            <Funnel k={k} />
+          </details>
+        </div>
+      )}
+
       <p className="hb-count">
         {visible.length} hotel{visible.length === 1 ? "" : "s"}
-        {activeFilter === "due" && visible.length === 0 && " — nobody is due right now. Try “Not contacted”."}
+        {sort === "priority" && activeFilter === "next" && visible.length > 0 && " · best to call first at the top"}
+        {visible.length === 0 && " — nothing here. Try “All”."}
       </p>
 
       <ul className="hb-list">
@@ -540,8 +575,12 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
         </span>
         {row.contact ? (
           <span className="hb-card-contact">
-            {row.contact.name || "Contact"}
-            {row.contact.role ? ` (${row.contact.role})` : ""} · {row.contact.phone || row.contact.email}
+            <span className="ceo-avatar" aria-hidden="true">{(row.contact.name || "?").trim().slice(0, 1).toUpperCase()}</span>
+            <span className="ceo-person">
+              <b>{row.contact.name || "Contact"}</b>
+              {row.contact.role && <small>{row.contact.role}</small>}
+              <em className="tabular">{row.contact.phone ? prettyPhone(row.contact.phone) : row.contact.email}</em>
+            </span>
           </span>
         ) : (
           <span className="hb-card-contact is-missing">No contact yet — add one</span>
@@ -573,7 +612,7 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
         )}
         {row.stage !== "completed" && (
           <button className="hb-act wa" onClick={onWhatsApp}>
-            <WaIcon /> {row.outreach.status === "not_contacted" ? "Send link" : "Remind"}
+            <WaIcon /> {row.outreach.status === "not_contacted" ? "WhatsApp" : "Remind"}
           </button>
         )}
         <button className="hb-act log" onClick={onOpen}>
@@ -1072,4 +1111,20 @@ function WaIcon() {
       <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 2.9 2.9 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z" />
     </svg>
   );
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+      <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="2" />
+      <path d="M14 14l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// "+917412000207" / "917412000207" -> "+91 74120 00207"; anything else unchanged.
+function prettyPhone(p) {
+  const d = String(p).replace(/\D/g, "");
+  const local = d.length === 12 && d.startsWith("91") ? d.slice(2) : d.length === 10 ? d : null;
+  return local ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : p;
 }
