@@ -10,7 +10,6 @@ import { createPortal } from "react-dom";
 // it replaces, so nothing downstream changes.
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 const pad = (n) => String(n).padStart(2, "0");
 const toIso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -38,12 +37,14 @@ function CalendarIcon() {
   );
 }
 
+// Year, then month, then done. Most labels print only month and year, so
+// the day is optional and defaults to the month's last day.
 function Sheet({ title, value, onDone, onClose, minYear, maxYear }) {
   const today = new Date();
-  const start = parse(value) || { y: today.getFullYear(), m: today.getMonth(), d: null };
-  const [y, setY] = useState(start.y);
-  const [m, setM] = useState(start.m);
-  const [d, setD] = useState(start.d);
+  const start = parse(value);
+  const [y, setY] = useState(start ? start.y : today.getFullYear());
+  const [m, setM] = useState(start ? start.m : null);
+  const [d, setD] = useState(start && start.d !== daysIn(start.y, start.m) ? start.d : null); // null = end of month
   const yearsRef = useRef(null);
 
   useEffect(() => {
@@ -66,20 +67,9 @@ function Sheet({ title, value, onDone, onClose, minYear, maxYear }) {
   }, [y]);
 
   const years = useMemo(() => Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i), [minYear, maxYear]);
-  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // Monday first
-  const total = daysIn(y, m);
-  const day = d && d <= total ? d : null;
-  const isToday = (n) => y === today.getFullYear() && m === today.getMonth() && n === today.getDate();
-
-  function shiftMonth(delta) {
-    let nm = m + delta;
-    let ny = y;
-    if (nm < 0) { nm = 11; ny -= 1; }
-    if (nm > 11) { nm = 0; ny += 1; }
-    if (ny < minYear || ny > maxYear) return;
-    setM(nm);
-    setY(ny);
-  }
+  const total = m == null ? 31 : daysIn(y, m);
+  const day = d && d <= total ? d : total;
+  const picked = m != null;
 
   return createPortal(
     <div className="dp-backdrop" onClick={onClose} role="presentation">
@@ -87,9 +77,10 @@ function Sheet({ title, value, onDone, onClose, minYear, maxYear }) {
         <div className="dp-grab" aria-hidden="true" />
         <div className="dp-head">
           {title && <p className="dp-title">{title}</p>}
-          <p className="dp-value">{day ? `${day} ${MONTHS[m]} ${y}` : `${MONTHS[m]} ${y}`}</p>
+          <p className="dp-value">{picked ? `${MONTHS[m]} ${y}` : "Pick the month and year"}</p>
         </div>
 
+        <p className="dp-step">1. Year</p>
         <div className="dp-years" ref={yearsRef} role="listbox" aria-label="Year">
           {years.map((yr) => (
             <button key={yr} type="button" role="option" aria-selected={yr === y} className={`dp-year${yr === y ? " is-on" : ""}`} onClick={() => setY(yr)}>
@@ -98,6 +89,7 @@ function Sheet({ title, value, onDone, onClose, minYear, maxYear }) {
           ))}
         </div>
 
+        <p className="dp-step">2. Month</p>
         <div className="dp-months" role="listbox" aria-label="Month">
           {MONTHS.map((name, i) => (
             <button key={name} type="button" role="option" aria-selected={i === m} className={`dp-month${i === m ? " is-on" : ""}`} onClick={() => setM(i)}>
@@ -106,47 +98,24 @@ function Sheet({ title, value, onDone, onClose, minYear, maxYear }) {
           ))}
         </div>
 
-        <div className="dp-cal">
-          <div className="dp-cal-nav">
-            <button type="button" className="dp-nav" onClick={() => shiftMonth(-1)} aria-label="Previous month">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-            </button>
-            <span>{MONTHS[m]} {y}</span>
-            <button type="button" className="dp-nav" onClick={() => shiftMonth(1)} aria-label="Next month">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          </div>
-          <div className="dp-grid" role="grid">
-            {WEEKDAYS.map((w) => (
-              <span key={w} className="dp-dow">{w}</span>
-            ))}
-            {Array.from({ length: firstDow }, (_, i) => (
-              <span key={`e${i}`} />
-            ))}
-            {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`dp-day${n === day ? " is-on" : ""}${isToday(n) ? " is-today" : ""}`}
-                onClick={() => setD(n)}
-                aria-label={`${n} ${MONTHS[m]} ${y}`}
-                aria-pressed={n === day}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="dp-eom" onClick={() => setD(total)}>
-            Label shows only month and year? Use the last day ({total} {MONTHS[m].slice(0, 3)})
-          </button>
-        </div>
+        {picked && (
+          <label className="dp-dayrow">
+            <span>Day on label <small>(optional)</small></span>
+            <select value={d && d <= total ? String(d) : ""} onChange={(e) => setD(e.target.value ? +e.target.value : null)}>
+              <option value="">Not shown</option>
+              {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <div className="dp-foot">
           <button type="button" className="dp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="dp-done" disabled={!day} onClick={() => onDone(toIso(y, m, day))}>
-            {day ? `Set ${day} ${MONTHS[m].slice(0, 3)} ${y}` : "Pick a day"}
+          <button type="button" className="dp-done" disabled={!picked} onClick={() => onDone(toIso(y, m, day))}>
+            {picked ? `Done · ${d && d <= total ? `${d} ` : ""}${MONTHS[m].slice(0, 3)} ${y}` : "Pick a month"}
           </button>
         </div>
       </div>
