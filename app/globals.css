@@ -3222,6 +3222,8 @@ button.rp-earn-card:focus-visible, a.rp-earn-card:focus-visible { outline: 3px s
   .step-dots .dot-item { height: 4px; }
   .wizard-footer-nav .btn-ghost { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
   .wizard-footer-nav .wiz-next { flex: 1 1 auto; max-width: none; font-size: .95rem; }
+}
+
 /* ---------- Admin dashboard: CEO view ---------- */
 .dsh { overflow-x: hidden; }
 .dsh-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
