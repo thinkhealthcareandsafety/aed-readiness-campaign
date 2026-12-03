@@ -2995,6 +2995,15 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 .dp-cancel { flex: 0 0 auto; height: 52px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--line-strong); background: #fff; font-family: inherit; font-size: .98rem; font-weight: 700; color: var(--ink); cursor: pointer; }
 .dp-done { flex: 1; height: 52px; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font-family: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; box-shadow: 0 10px 22px -12px rgba(217, 118, 28, .9); }
 .dp-done:disabled { background: #e9e5dc; color: var(--ink-soft); box-shadow: none; cursor: default; }
+.dp-step { margin: 14px 0 8px; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.dp-months .dp-month { min-height: 46px; font-size: .95rem; }
+.dp-months .dp-month.is-on { background: var(--structure); border-color: var(--structure); color: #fff; }
+/* Finished PREPARED letters get a tick so progress reads at a glance. */
+.prepared-letter .pl-tick { width: 13px; height: 13px; margin-left: 4px; color: #8fe0b0; flex: none; }
+@media (max-width: 480px) { .prepared-letter .pl-tick { width: 10px; height: 10px; margin-left: 2px; } }
+.dp-dayrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfaf6; font-size: .9rem; font-weight: 600; color: var(--ink); }
+.dp-dayrow small { font-weight: 500; color: var(--ink-soft); }
+.dp-dayrow select { height: 40px; min-width: 120px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; font: inherit; font-weight: 600; }
 
 /* Gift value reveal on the win screen */
 .pw-value { margin: 14px auto 12px; max-width: 340px; padding: 16px 18px; border-radius: 20px; background: linear-gradient(180deg, #fffdf8, #f7efdd); box-shadow: 0 0 0 1px rgba(201, 162, 90, .45); }
