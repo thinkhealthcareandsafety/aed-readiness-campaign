@@ -61,7 +61,7 @@ export default function LiveLeaderboard({ onStart }) {
   const openRank = rows.length + 1;
 
   return (
-    <section className="lb" aria-labelledby="lb-title">
+    <section className="lb" id="leaderboard" aria-labelledby="lb-title">
       <div className="lb-inner">
         <div className="lb-head">
           <span className="lb-live">

@@ -3144,3 +3144,52 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
   .lb-row.is-you .lb-join { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { .lb-live i, .lb-row, .lb-skel, .lb-bar, .lb-latest { animation: none; } }
+
+/* ---------- Report: premium layout ---------- */
+.rp-brand img { height: 40px; width: auto; display: block; }
+.status-pill.track { background: #fbf3df; color: #8a6514; border: 1px solid #c99a2e; }
+.rp-rank { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: #fbf3df; color: #6b4f12; font-size: 14px; text-decoration: none; border: 1px solid #ecd9a8; }
+.rp-rank:hover { background: #f6e8c4; }
+.rp-hero-obs { margin: 12px 0 0; color: var(--ink-soft); font-size: 15px; line-height: 1.55; max-width: 60ch; }
+.rp-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.rp-sec-head h2 { font-family: var(--font-display); font-size: clamp(22px, 3vw, 28px); margin: 0; color: var(--ink); }
+.rp-sec-head span { color: var(--ink-soft); font-size: 14px; }
+.rp-fix, .rp-earned { margin-top: 32px; }
+.rp-fix-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rp-fix-item { display: flex; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid #e7e2d8; border-left: 4px solid #ea7a1a; border-radius: 14px; }
+.rp-fix-item.is-critical { border-left-color: #d9442b; }
+.rp-fix-num { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.rp-fix-body { min-width: 0; flex: 1; }
+.rp-fix-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.rp-fix-top b { color: var(--ink); font-size: 16px; line-height: 1.35; }
+.rp-fix-tag { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #fdf0e3; color: #a4510d; }
+.rp-fix-tag.critical { background: #fde8e4; color: #b3321c; }
+.rp-fix-body p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.rp-fix-more { display: inline-block; margin-top: 12px; font-weight: 600; color: var(--ink); text-decoration: none; border-bottom: 1px solid currentColor; }
+.rp-earned-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.rp-earn-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid #e7e2d8; text-decoration: none; color: var(--ink); min-width: 0; }
+.rp-earn-card b { font-family: var(--font-display); font-size: 20px; line-height: 1.25; }
+.rp-earn-card p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; flex: 1; }
+.rp-earn-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a6514; }
+.rp-earn-card.is-cert { background: linear-gradient(160deg, #fffaf0, #f8edd2); border-color: #e9d6a4; }
+.rp-earn-card.is-gift { background: linear-gradient(160deg, #1f2a38, #121a24); border-color: #121a24; color: #fff; }
+.rp-earn-card.is-gift p { color: #c8d0da; }
+.rp-earn-card.is-gift .rp-earn-kicker { color: #e8c26a; }
+.rp-earn-card.is-locked { opacity: .75; }
+.rp-earn-link { margin-top: 6px; font-weight: 700; font-size: 14px; }
+a.rp-earn-card { transition: transform .15s ease, box-shadow .15s ease; }
+a.rp-earn-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 30, 45, .10); }
+.rp-claim { margin-top: 16px; scroll-margin-top: 16px; }
+#certificate-section, #all-findings { scroll-margin-top: 16px; }
+@media (max-width: 560px) {
+  .rp-fix-item { padding: 14px; gap: 10px; }
+  .rp-fix-top { flex-direction: column; gap: 6px; }
+  .rp-brand img { height: 32px; }
+}
+@media print {
+  .rp-earned-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.rp-nowrap { white-space: nowrap; }
+button.rp-earn-card { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+button.rp-earn-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 30, 45, .18); }
+button.rp-earn-card:focus-visible, a.rp-earn-card:focus-visible { outline: 3px solid #e8c26a; outline-offset: 2px; }
