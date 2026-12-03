@@ -94,20 +94,33 @@ export default function ReportDashboardClient({
 }) {
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'critical' | 'warn' | 'good'
   const [activeUnit, setActiveUnit] = useState("all"); // 'all' | 1 | 2 | ... (only offered for a multi-unit property)
-  const { displayedPct, displayedPoints, ringOffset, barsVisible } = useScoreRingAnimation(pct, scored.total.points);
+  const { barsVisible } = useScoreRingAnimation(pct, scored.total.points);
 
   // A "Needs Attention"/"Moderate Readiness" verdict is itself a reading of
   // the PREPARED score — showing one here while the score ring next to it
   // says "No AED installed" (no score generated at all) would contradict
   // itself, so this case gets its own honest label instead of falling
   // through the normal score-based tiers.
+  // Same score and bands as the public leaderboard (PREPARED %), so a
+  // hotel never sees "On track" there and "Needs attention" here.
+  const prepPct = scored.prepared.max > 0 ? Math.round((scored.prepared.points / scored.prepared.max) * 100) : pct;
   const statusBadge = !hasAED
-    ? { label: "No AED Installed", class: "notready", color: "#ef4444", icon: "⚠" }
-    : pct >= 85 && criticalCount === 0
-    ? { label: "High Readiness", class: "ready", color: "#10b981", icon: "✓" }
-    : pct >= 65 && criticalCount === 0
-    ? { label: "Moderate Readiness", class: "warn", color: "#f59e0b", icon: "!" }
-    : { label: "Needs Attention", class: "notready", color: "#ef4444", icon: "⚠" };
+    ? { label: "No AED installed", class: "notready", color: "#ef4444", icon: "⚠" }
+    : prepPct >= 80
+    ? { label: "Response-ready", class: "ready", color: "#10b981", icon: "✓" }
+    : prepPct >= 60
+    ? { label: "On track", class: "track", color: "#c99a2e", icon: "↗" }
+    : { label: "Needs work", class: "warn", color: "#ea7a1a", icon: "!" };
+  const { displayedPct: ringPct, ringOffset: prepOffset } = useScoreRingAnimation(prepPct, scored.prepared.points);
+  const rank = useLeaderboardRank(hotelName);
+  // The address form stays folded until they ask for it: a wall of empty
+  // fields above the report reads as homework, not a reward.
+  const [claimOpen, setClaimOpen] = useState(!!deliverySaved);
+  function openClaim() {
+    setClaimOpen(true);
+    setTimeout(() => document.getElementById("claim-gift")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+  const fixFirst = [...insightRows.filter((r) => r.status === "critical"), ...insightRows.filter((r) => r.status === "warn")].slice(0, 3);
 
   // Unit filter runs *before* the urgency filter so the urgency tab counts
   // describe the unit you're actually looking at — "Critical (2)" while
@@ -152,8 +165,9 @@ export default function ReportDashboardClient({
     <div className="report-dashboard">
       {/* Top Header Actions */}
       <div className="report-top-nav no-print">
-        <Link href="/" className="btn btn-ghost btn-sm">
-          &larr; Start New Audit
+        <Link href="/" className="rp-brand" aria-label="Think Health">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/thinkhealth-logo.png" alt="Think Health" />
         </Link>
         <div className="report-top-actions">
           <PrintButton />
@@ -174,16 +188,15 @@ export default function ReportDashboardClient({
                   className="ring-fill"
                   style={{
                     strokeDasharray: RING_CIRCUMFERENCE,
-                    strokeDashoffset: ringOffset,
+                    strokeDashoffset: prepOffset,
                     stroke: statusBadge.color,
                     transitionDuration: `${SCORE_ANIM_MS}ms`,
                   }}
                 />
               </svg>
               <div className="ring-center-content">
-                <span className="ring-score-value tabular">{displayedPoints}</span>
-                <span className="ring-score-max">of {scored.total.max}</span>
-                <span className="ring-score-pct tabular">{displayedPct}%</span>
+                <span className="ring-score-value tabular">{ringPct}%</span>
+                <span className="ring-score-max">readiness</span>
               </div>
             </div>
           ) : (
@@ -214,60 +227,17 @@ export default function ReportDashboardClient({
 
           <h1 className="hero-property-title">{hotelName || "Property AED Assessment"}</h1>
           <p className="hero-subtitle">
-            Submitted by <b>{name || "Responder"}</b> &middot; {submission.email || ""} {submission.phone ? `(${submission.phone})` : ""}
+            Submitted by <b>{name || "Responder"}</b>
+            {submission.phone ? <> &middot; <span className="rp-nowrap">{prettyPhone(submission.phone)}</span></> : null}
           </p>
-
-          {hasAED && (
-            <div className="hero-score-breakdown">
-              <div className="chip-score">
-                <span className="chip-label">PREPARED Core Score:</span>
-                <span className="chip-val tabular">{scored.prepared.points} / {scored.prepared.max}</span>
-              </div>
-              {scored.supplementary.max > 0 && (
-                <div className="chip-score sub">
-                  <span className="chip-label">Supplementary Score:</span>
-                  <span className="chip-val tabular">{scored.supplementary.points} / {scored.supplementary.max}</span>
-                </div>
-              )}
-            </div>
+          {hasAED && rank && (
+            <Link href="/#leaderboard" className="rp-rank no-print">
+              <b>Rank #{rank.rank}</b> of {rank.of} hotels on the live leaderboard →
+            </Link>
           )}
+          <p className="rp-hero-obs">{finalObsText}</p>
         </div>
       </div>
-
-      {unitSummaries.length > 0 && <AedRegister units={unitSummaries} />}
-
-      {/* Certificate Jump Banner — the certificate itself lives at the
-          bottom of a long report, easy to miss on first glance, so this
-          gives an immediate, obvious way to it right where the score is. */}
-      {scored.qualifiesForCertificate && (
-        <a href="#certificate-section" className="certificate-jump-banner no-print">
-          <span className="certificate-jump-icon">🎓</span>
-          <span className="certificate-jump-text">
-            <b>Your Good Samaritan Warrior Certificate is ready.</b> Jump to it below.
-          </span>
-          <span className="certificate-jump-arrow">↓</span>
-        </a>
-      )}
-
-      {/* Prize Won Banner */}
-      {wonPrizeLabel && !needsDelivery && (
-        <div className="prize-callout-card no-print">
-          <div className="prize-icon">🎁</div>
-          <div className="prize-info">
-            <h4>Prize Unlocked: {wonPrizeLabel}</h4>
-            <p>{wonPrizeNote || "Our AED readiness team will follow up directly."}</p>
-          </div>
-        </div>
-      )}
-      {wonPrizeLabel && needsDelivery && (
-        <DeliveryAddressCard
-          submissionId={submission.id}
-          wonPrizeLabel={wonPrizeLabel}
-          initialSaved={deliverySaved}
-          initialAddress={deliveryAddress}
-          initialName={name}
-        />
-      )}
 
       {!hasAED && (
         <div className="callout notready" style={{ marginTop: 20 }}>
@@ -275,59 +245,92 @@ export default function ReportDashboardClient({
         </div>
       )}
 
-      {/* Executive Summary Observation */}
-      <div className={`summary-observation-card ${criticalCount > 0 ? "is-critical" : warnCount > 0 ? "is-warn" : "is-good"}`}>
-        <div className="obs-header">
-          <span className="obs-icon">{criticalCount > 0 ? "🚨" : warnCount > 0 ? "⚠️" : "🎉"}</span>
-          <h3>Executive Readiness Summary</h3>
-        </div>
-        <p>{finalObsText}</p>
-      </div>
-
-      {/* Key Metrics Quick Cards */}
-      <div className="metrics-summary-grid">
-        <div className={`metric-card ${criticalCount > 0 ? "alert-red" : "pass"}`}>
-          <div className="metric-icon">🚨</div>
-          <div className="metric-body">
-            <div className="metric-value tabular">{criticalCount}</div>
-            <div className="metric-label">Critical Issues</div>
-            <div className="metric-sub">{criticalCount > 0 ? "Requires Immediate Action" : "Zero Critical Issues"}</div>
+      {fixFirst.length > 0 && (
+        <section className="rp-fix">
+          <div className="rp-sec-head">
+            <h2>Fix these first</h2>
+            <span>{criticalCount + warnCount} items flagged · {goodCount} working well</span>
           </div>
-        </div>
+          <ol className="rp-fix-list">
+            {fixFirst.map((r, i) => (
+              <li key={r.id || i} className={`rp-fix-item is-${r.status}`}>
+                <span className="rp-fix-num">{i + 1}</span>
+                <div className="rp-fix-body">
+                  <div className="rp-fix-top">
+                    <b>{r.label}{r.unit ? ` · AED ${r.unit}` : ""}</b>
+                    <span className={`rp-fix-tag ${r.status}`}>{r.status === "critical" ? "Urgent" : "Soon"}</span>
+                  </div>
+                  <p>{r.recommendation}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <a href="#all-findings" className="rp-fix-more no-print">See all {insightRows.length} checks ↓</a>
+        </section>
+      )}
 
-        <div className={`metric-card ${warnCount > 0 ? "alert-orange" : "pass"}`}>
-          <div className="metric-icon">⚠️</div>
-          <div className="metric-body">
-            <div className="metric-value tabular">{warnCount}</div>
-            <div className="metric-label">Warnings &amp; Review</div>
-            <div className="metric-sub">{warnCount > 0 ? "Action Recommended Soon" : "No Warnings"}</div>
-          </div>
+      <section className="rp-earned">
+        <div className="rp-sec-head">
+          <h2>What you&rsquo;ve earned</h2>
         </div>
+        <div className="rp-earned-grid">
+          <div className="rp-earn-card">
+            <span className="rp-earn-kicker">Full audit report</span>
+            <b>This report</b>
+            <p>Every check, every AED, with clear next steps. Save it as a PDF to share with your team.</p>
+            <div className="no-print"><PrintButton /></div>
+          </div>
+          {scored.qualifiesForCertificate ? (
+            <a href="#certificate-section" className="rp-earn-card is-cert">
+              <span className="rp-earn-kicker">Certificate</span>
+              <b>Good Samaritan Warrior</b>
+              <p>No. {certificateNumber}</p>
+              <span className="rp-earn-link no-print">View &amp; download ↓</span>
+            </a>
+          ) : (
+            <div className="rp-earn-card is-locked">
+              <span className="rp-earn-kicker">Certificate</span>
+              <b>Locked</b>
+              <p>Unlocks once CPR and AED training is recorded as done.</p>
+            </div>
+          )}
+          {wonPrizeLabel && (
+            needsDelivery ? (
+              <button type="button" onClick={openClaim} className="rp-earn-card is-gift">
+                <span className="rp-earn-kicker">Your gift</span>
+                <b>{wonPrizeLabel}</b>
+                <p>{deliverySaved ? "Address received. We will ship it soon." : "Add a delivery address to receive it."}</p>
+                <span className="rp-earn-link no-print">{deliverySaved ? "View address ↓" : "Claim your gift →"}</span>
+              </button>
+            ) : (
+              <div className="rp-earn-card is-gift">
+                <span className="rp-earn-kicker">Your gift</span>
+                <b>{wonPrizeLabel}</b>
+                <p>{wonPrizeNote || "Our AED readiness team will follow up directly."}</p>
+              </div>
+            )
+          )}
+        </div>
+        {wonPrizeLabel && needsDelivery && claimOpen && (
+          <div id="claim-gift" className="rp-claim">
+            <DeliveryAddressCard
+              submissionId={submission.id}
+              wonPrizeLabel={wonPrizeLabel}
+              initialSaved={deliverySaved}
+              initialAddress={deliveryAddress}
+              initialName={name}
+            />
+          </div>
+        )}
+      </section>
 
-        <div className="metric-card pass">
-          <div className="metric-icon">✅</div>
-          <div className="metric-body">
-            <div className="metric-value tabular">{goodCount}</div>
-            <div className="metric-label">Compliant Areas</div>
-            <div className="metric-sub">Meeting Standards</div>
-          </div>
-        </div>
-
-        <div className="metric-card info">
-          <div className="metric-icon">🏆</div>
-          <div className="metric-body">
-            <div className="metric-value tabular">{pct}%</div>
-            <div className="metric-label">Readiness Rating</div>
-            <div className="metric-sub">Overall Compliance</div>
-          </div>
-        </div>
-      </div>
+      {unitSummaries.length > 0 && <AedRegister units={unitSummaries} />}
 
       {/* Category Performance Visual Breakdown */}
       <section className="dashboard-section">
         <div className="section-header">
-          <h2>Category Performance Breakdown</h2>
-          <p>Side-by-side comparison across all 8 PREPARED compliance categories</p>
+          <h2>Score by area</h2>
+          <p>How the property scored in each of the 8 PREPARED areas</p>
         </div>
 
         <div className="category-performance-grid">
@@ -392,9 +395,9 @@ export default function ReportDashboardClient({
       </section>
 
       {/* Priority Action Items: Urgent / Warning / Compliant Callouts */}
-      <section className="dashboard-section">
+      <section className="dashboard-section" id="all-findings">
         <div className="section-header">
-          <h2>Actionable Recommendations &amp; Audit Trail</h2>
+          <h2>All checks</h2>
           <p>
             {unitSummaries.length > 1
               ? "Pick a specific AED to see only that unit's findings, then filter by urgency"
@@ -582,7 +585,7 @@ export default function ReportDashboardClient({
           </div>
           <div className="info-row">
             <span className="info-key">Phone Number</span>
-            <span className="info-val">{submission.phone || "—"}</span>
+            <span className="info-val">{submission.phone ? prettyPhone(submission.phone) : "—"}</span>
           </div>
           <div className="info-row">
             <span className="info-key">Assessment Date</span>
@@ -610,6 +613,34 @@ export default function ReportDashboardClient({
       </div>
     </div>
   );
+}
+
+function prettyPhone(p) {
+  const d = String(p || "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) return `+91 ${d.slice(2, 7)} ${d.slice(7)}`;
+  if (d.length === 10) return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
+  return String(p);
+}
+
+// Where this hotel sits on the public leaderboard (top 10 only). Hidden
+// when it isn't there or the request fails: no rank beats a wrong one.
+function useLeaderboardRank(hotelName) {
+  const [rank, setRank] = useState(null);
+  useEffect(() => {
+    const key = String(hotelName || "").trim().toLowerCase();
+    if (!key) return;
+    let alive = true;
+    fetch("/api/leaderboard")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d?.rows) return;
+        const row = d.rows.find((x) => String(x.hotel || "").trim().toLowerCase() === key);
+        if (row) setRank({ rank: row.rank, of: d.totals?.properties || d.rows.length });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [hotelName]);
+  return rank;
 }
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

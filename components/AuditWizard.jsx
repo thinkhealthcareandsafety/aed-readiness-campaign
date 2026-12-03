@@ -100,7 +100,31 @@ function findQuestionByFieldRole(schema, role) {
 // localStorage — restored once on mount, cleared on a successful submit —
 // means a reload resumes exactly where the responder left off instead.
 const DRAFT_KEY = "aed-audit-draft-v1";
+
+// One plain line under each section title: why this part matters, so the
+// questions read as care for guests, not paperwork.
+const SECTION_WHY = {
+  "Hotel & Contact Details": "So your report, certificate and gift reach the right person.",
+  "AED Installation Status": "Every minute without a shock cuts cardiac-arrest survival by about 10%.",
+  "AED Numbers and Models": "Tells us exactly which pads and batteries fit your machines.",
+  "Physical Status": "A damaged or badly fitted part can stop an AED from working.",
+  "Readiness Alert on AED": "A warning light or beep means the AED may not shock when needed.",
+  "Expiry Status": "Expired pads or batteries can stop an AED from delivering a shock.",
+  "Paediatric Readiness": "Children need a lower-energy shock: child pads or a key make it safe.",
+  "AED Responder Training": "A trained person nearby is what turns an AED into a saved life.",
+  "Regular Inspection": "Monthly checks catch problems before an emergency does.",
+  "Emergency Accessories & Contacts": "Scissors, a razor and the right numbers save seconds that count.",
+  "Documentation": "Clear records show your property is audit-ready and guest-safe.",
+  "Good Samaritan & CPR Awareness": "Staff who know they are legally protected step in faster.",
+};
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // older than this, treat it as abandoned rather than resuming it
+
+function nextLabel(steps, i) {
+  const next = steps[i + 1];
+  if (!next || i + 1 >= steps.length - 1) return "Review & submit";
+  if (next.id === "__mode_choice") return "Next: Check your AEDs";
+  return `Next: ${next.title}`;
+}
 
 function readRef() {
   try {
@@ -691,6 +715,9 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
                 {step.title}
               </h2>
             </div>
+            {!isReview && (SECTION_WHY[step.title] || step.note) && (
+              <p className="section-why">{SECTION_WHY[step.title] || step.note}</p>
+            )}
             {isReview ? (
               <AuditCompleteCard
                 firstName={identity.firstName}
@@ -813,11 +840,20 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
                   Back
                 </button>
                 {isModeChoice ? null : !isLast ? (
-                  <button className="btn btn-primary" onClick={goNext} disabled={checkingEmail}>
-                    {checkingEmail ? "Checking…" : "Next"}
+                  <button className="btn btn-primary wiz-next" onClick={goNext} disabled={checkingEmail}>
+                    {checkingEmail ? (
+                      "Checking…"
+                    ) : (
+                      <>
+                        <span className="wiz-next-label">
+                          {nextLabel(steps, stepIndex)}
+                        </span>
+                        <span aria-hidden="true">→</span>
+                      </>
+                    )}
                   </button>
                 ) : (
-                  <button className="btn btn-primary" onClick={submit} disabled={submitting}>
+                  <button className="btn btn-primary wiz-next" onClick={submit} disabled={submitting}>
                     {submitting ? "Submitting..." : "Submit audit"}
                   </button>
                 )}
