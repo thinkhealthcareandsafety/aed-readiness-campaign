@@ -3193,3 +3193,24 @@ a.rp-earn-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba
 button.rp-earn-card { font: inherit; text-align: left; cursor: pointer; width: 100%; }
 button.rp-earn-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 30, 45, .18); }
 button.rp-earn-card:focus-visible, a.rp-earn-card:focus-visible { outline: 3px solid #e8c26a; outline-offset: 2px; }
+
+/* ---------- Form: calmer chrome, clearer next step ---------- */
+.section-why { margin: 2px 0 18px; color: var(--ink-soft); font-size: .95rem; line-height: 1.5; }
+.wiz-next { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding-left: 22px; padding-right: 22px; }
+.wiz-next-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-footer-nav .wiz-next { flex: 0 1 auto; max-width: 70%; }
+@media (max-width: 480px) {
+  .wizard-topbar .brand { flex: 0 0 auto; }
+  .wizard-topbar .brand > span { display: none; }
+  .wizard-topbar .brandrow { align-items: center; flex-wrap: nowrap; }
+  .wizard-topbar .brand-logo { height: 26px; }
+  .hotel-card { padding: 5px 10px; margin-top: 6px; }
+  .hotel-card-eyebrow { display: none; }
+  .hotel-card-logo, .hotel-card-logo[src] { width: 28px; height: 28px; border-radius: 7px; }
+  .hotel-card-text { min-width: 0; }
+  .hotel-card-name { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .step-dots { margin-top: 6px; }
+  .step-dots .dot-item { height: 4px; }
+  .wizard-footer-nav .btn-ghost { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
+  .wizard-footer-nav .wiz-next { flex: 1 1 auto; max-width: none; font-size: .95rem; }
+}
