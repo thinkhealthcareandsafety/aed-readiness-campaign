@@ -13,6 +13,7 @@ import {
   reminderMessage,
 } from "@/lib/campaign";
 import { needLabels } from "@/lib/salesSignals";
+import { stateOf } from "@/lib/cityState";
 
 // The campaign's calling list. One screen for the whole team: who to call
 // next, one tap to call or WhatsApp the hotel its personal link, and a
@@ -44,7 +45,7 @@ const FILTERS = [
     label: "Opened, not finished",
     test: (r) => !parked(r) && (r.stage === "opened" || r.stage === "started" || (r.stage !== "completed" && ["promised", "interested"].includes(r.outreach.status))),
   },
-  { id: "completed", label: "Completed", test: (r) => !r.smartx && r.stage === "completed" },
+  { id: "completed", label: "Completed", test: (r) => r.stage === "completed" },
   { id: "leads", label: "Sales leads", test: (r) => !parked(r) && (r.needs?.total || 0) > 0 },
   { id: "all", label: "All", test: (r) => !parked(r) },
   { id: "not_interested", label: "Not interested", test: (r) => !r.smartx && r.outreach.status === "not_interested" },
@@ -87,6 +88,7 @@ export default function HotelsBoard({ baseUrl }) {
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState(null);
   const [query, setQuery] = useState("");
+  const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [assignee, setAssignee] = useState("");
   const [sort, setSort] = useState("priority");
@@ -150,8 +152,9 @@ export default function HotelsBoard({ baseUrl }) {
   const activeFilter = filter || "next";
   const [showFilters, setShowFilters] = useState(false);
   const [menu, setMenu] = useState(false);
-  const extraFilters = (city ? 1 : 0) + (assignee ? 1 : 0) + (sort !== "priority" ? 1 : 0) + (PRIMARY_TABS.includes(activeFilter) ? 0 : 1);
-  const cities = useMemo(() => [...new Set(rows.map((r) => r.city).filter(Boolean))].sort(), [rows]);
+  const extraFilters = (state ? 1 : 0) + (city ? 1 : 0) + (assignee ? 1 : 0) + (sort !== "priority" ? 1 : 0) + (PRIMARY_TABS.includes(activeFilter) ? 0 : 1);
+  const states = useMemo(() => [...new Set(rows.map((r) => stateOf(r.city)))].sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b)), [rows]);
+  const cities = useMemo(() => [...new Set(rows.filter((r) => !state || stateOf(r.city) === state).map((r) => r.city).filter(Boolean))].sort(), [rows, state]);
   const assignees = useMemo(() => [...new Set(rows.map((r) => r.outreach.assignee).filter(Boolean))].sort(), [rows]);
 
   const visible = useMemo(() => {
@@ -160,6 +163,7 @@ export default function HotelsBoard({ baseUrl }) {
     let list = rows.filter(
       (r) =>
         f.test(r) &&
+        (!state || stateOf(r.city) === state) &&
         (!city || r.city === city) &&
         (!assignee || (assignee === "__none" ? !r.outreach.assignee : r.outreach.assignee === assignee)) &&
         (!q ||
@@ -182,7 +186,7 @@ export default function HotelsBoard({ baseUrl }) {
           byName(a, b)
       );
     return list;
-  }, [rows, activeFilter, query, city, assignee, sort]);
+  }, [rows, activeFilter, query, state, city, assignee, sort]);
 
   const openRow = rows.find((r) => r.key === openKey) || null;
 
@@ -361,6 +365,12 @@ export default function HotelsBoard({ baseUrl }) {
             ))}
           </div>
           <div className="ceo-filter-selects">
+            <select value={state} onChange={(e) => (setState(e.target.value), setCity(""))} aria-label="State">
+              <option value="">All states</option>
+              {states.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
             <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
               <option value="">All cities</option>
               {cities.map((c) => (
@@ -382,7 +392,7 @@ export default function HotelsBoard({ baseUrl }) {
             </select>
           </div>
           {extraFilters > 0 && (
-            <button className="hb-link-btn" onClick={() => (setCity(""), setAssignee(""), setSort("priority"), setFilter("next"))}>
+            <button className="hb-link-btn" onClick={() => (setState(""), setCity(""), setAssignee(""), setSort("priority"), setFilter("next"))}>
               Clear filters
             </button>
           )}
