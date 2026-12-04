@@ -3225,6 +3225,44 @@ button.rp-earn-card:focus-visible, a.rp-earn-card:focus-visible { outline: 3px s
   .wizard-footer-nav .wiz-next { flex: 1 1 auto; max-width: none; font-size: .95rem; }
 }
 
+/* ---------- Form on phones: Next always on screen, top row never cut ---------- */
+/* Sticky bottom measured against the tallest viewport on Android Chrome, so
+   with the address bar showing the Back/Next bar sat just below the screen.
+   Fixed to the visible bottom instead, clear of the gesture bar, with the
+   page padded so the last question never hides behind it. */
+.wizard-page { min-height: 100dvh; }
+@media (max-width: 640px) {
+  .wizard-footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 24px -14px rgba(28, 36, 48, .28);
+  }
+  /* Step 1 sits under the landing pitch: stay in the form's flow there so the
+     bar doesn't float over the hero before anyone has reached the form. */
+  .wizard-footer.at-start { position: sticky; box-shadow: none; }
+}
+/* Long "Next: <section>" labels must shrink with an ellipsis, not push the
+   button past the screen edge on a phone. */
+.wizard-footer-nav .wiz-next { min-width: 0; }
+.wizard-footer .inner { min-width: 0; }
+/* Answered everything on this step: Next glows once and keeps a soft ring. */
+.wiz-next.is-ready { animation: wizReady 1.6s ease-out 1; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 20px -8px rgba(217, 118, 28, .6); }
+@keyframes wizReady {
+  0% { transform: scale(1); }
+  18% { transform: scale(1.04); }
+  36% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .wiz-next.is-ready { animation: none; } }
+/* Narrow phones (≤400px): logo + score pill + step count overflowed and
+   cut "Step 2 / 14" off the edge. Drop the "LIVE SCORE" caption and tighten. */
+@media (max-width: 400px) {
+  .wizard-topbar .brandrow { gap: 8px; }
+  .wizard-topbar .topbar-meta { gap: 8px; min-width: 0; }
+  .live-score-cap { display: none; }
+  .wizard-topbar .step-label { font-size: .74rem; }
+}
+
 /* ---------- Admin dashboard: CEO view ---------- */
 .dsh { overflow-x: hidden; }
 .dsh-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
