@@ -31,24 +31,27 @@ const STAGES = {
 
 const NO_ANSWER = new Set(["call_not_picked", "busy_call_back", "wrong_number"]);
 
+// Hotels already on AED SmartX and hotels marked "Not interested" each live
+// in their own tab only, so they never clutter the calling tabs or "All".
+const parked = (r) => !!r.smartx || r.outreach.status === "not_interested";
 const FILTERS = [
-  { id: "next", label: "Call next", test: (r) => r.stage !== "completed" && r.outreach.status !== "not_interested" },
-  { id: "due", label: "Follow-up due", test: (r) => r.due },
-  { id: "not_contacted", label: "Not contacted", test: (r) => r.stage === "not_contacted" },
-  { id: "no_answer", label: "No answer", test: (r) => r.stage !== "completed" && NO_ANSWER.has(r.outreach.status) },
+  { id: "next", label: "Call next", test: (r) => !parked(r) && r.stage !== "completed" },
+  { id: "due", label: "Follow-up due", test: (r) => !parked(r) && r.due },
+  { id: "not_contacted", label: "Not contacted", test: (r) => !parked(r) && r.stage === "not_contacted" },
+  { id: "no_answer", label: "No answer", test: (r) => !parked(r) && r.stage !== "completed" && NO_ANSWER.has(r.outreach.status) },
   {
     id: "warm",
     label: "Opened, not finished",
-    test: (r) => r.stage === "opened" || r.stage === "started" || (r.stage !== "completed" && ["promised", "interested"].includes(r.outreach.status)),
+    test: (r) => !parked(r) && (r.stage === "opened" || r.stage === "started" || (r.stage !== "completed" && ["promised", "interested"].includes(r.outreach.status))),
   },
-  { id: "completed", label: "Completed", test: (r) => r.stage === "completed" },
-  { id: "leads", label: "Sales leads", test: (r) => (r.needs?.total || 0) > 0 },
+  { id: "completed", label: "Completed", test: (r) => !r.smartx && r.stage === "completed" },
+  { id: "leads", label: "Sales leads", test: (r) => !parked(r) && (r.needs?.total || 0) > 0 },
+  { id: "all", label: "All", test: (r) => !parked(r) },
+  { id: "not_interested", label: "Not interested", test: (r) => !r.smartx && r.outreach.status === "not_interested" },
   { id: "smartx", label: "On AED SmartX", test: (r) => !!r.smartx },
-  { id: "all", label: "All", test: () => true },
 ];
 
-// The CEO view keeps four tabs in front; the rest live under Filters.
-const PRIMARY_TABS = ["next", "leads", "completed", "all"];
+const PRIMARY_TABS = ["next", "due", "leads", "completed", "all", "not_interested", "smartx"];
 
 const PRIORITY = { due: 0, warm: 1, not_contacted: 2, other: 3, completed: 4 };
 function priorityOf(r) {
