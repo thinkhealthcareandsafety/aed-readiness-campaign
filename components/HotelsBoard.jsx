@@ -14,6 +14,7 @@ import {
 } from "@/lib/campaign";
 import { needLabels } from "@/lib/salesSignals";
 import { stateOf } from "@/lib/cityState";
+import { chainOf } from "@/lib/hotels";
 
 // The campaign's calling list. One screen for the whole team: who to call
 // next, one tap to call or WhatsApp the hotel its personal link, and a
@@ -89,10 +90,12 @@ export default function HotelsBoard({ baseUrl }) {
   const [filter, setFilter] = useState(null);
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
+  const [group, setGroup] = useState("");
   const [city, setCity] = useState("");
   const [assignee, setAssignee] = useState("");
   const [sort, setSort] = useState("priority");
   const [openKey, setOpenKey] = useState(null);
+  const [editContact, setEditContact] = useState(false);
   const [caller, setCallerState] = useState("");
   const [toast, setToast] = useState(null);
   const [panel, setPanel] = useState(null); // "import" | "add"
@@ -147,12 +150,16 @@ export default function HotelsBoard({ baseUrl }) {
   }, [toast]);
 
   const rows = useMemo(() => data?.rows || [], [data]);
+  const counts = useMemo(() => {
+    const inGroup = group ? rows.filter((r) => chainOf(r.name) === group) : rows;
+    return Object.fromEntries(FILTERS.map((f) => [f.id, inGroup.filter(f.test).length]));
+  }, [rows, group]);
   const today = data?.today || istDate();
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, rows.filter(f.test).length])), [rows]);
+
   const activeFilter = filter || "next";
   const [showFilters, setShowFilters] = useState(false);
   const [menu, setMenu] = useState(false);
-  const extraFilters = (state ? 1 : 0) + (city ? 1 : 0) + (assignee ? 1 : 0) + (sort !== "priority" ? 1 : 0) + (PRIMARY_TABS.includes(activeFilter) ? 0 : 1);
+  const extraFilters = (group ? 1 : 0) + (state ? 1 : 0) + (city ? 1 : 0) + (assignee ? 1 : 0) + (sort !== "priority" ? 1 : 0) + (PRIMARY_TABS.includes(activeFilter) ? 0 : 1);
   const states = useMemo(() => [...new Set(rows.map((r) => stateOf(r.city)))].sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b)), [rows]);
   const cities = useMemo(() => [...new Set(rows.filter((r) => !state || stateOf(r.city) === state).map((r) => r.city).filter(Boolean))].sort(), [rows, state]);
   const assignees = useMemo(() => [...new Set(rows.map((r) => r.outreach.assignee).filter(Boolean))].sort(), [rows]);
@@ -160,17 +167,24 @@ export default function HotelsBoard({ baseUrl }) {
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.id === activeFilter) || FILTERS[0];
     const q = query.trim().toLowerCase();
+    const qd = q.replace(/\D/g, "").replace(/^(91|0)(?=\d{10})/, "");
+    // Typing in search looks through every hotel, whatever tab is open, so
+    // a hotel in SmartX, Completed or Not interested is never "missing".
     let list = rows.filter(
       (r) =>
-        f.test(r) &&
+        (q ? true : f.test(r)) &&
+        (!group || chainOf(r.name) === group) &&
         (!state || stateOf(r.city) === state) &&
         (!city || r.city === city) &&
         (!assignee || (assignee === "__none" ? !r.outreach.assignee : r.outreach.assignee === assignee)) &&
         (!q ||
           r.name.toLowerCase().includes(q) ||
           (r.city || "").toLowerCase().includes(q) ||
+          stateOf(r.city).toLowerCase().includes(q) ||
           (r.contact?.name || "").toLowerCase().includes(q) ||
-          (r.contact?.phone || "").replace(/\D/g, "").includes(q.replace(/\D/g, "") || "\u0000"))
+          (r.contact?.role || "").toLowerCase().includes(q) ||
+          (r.contact?.email || "").toLowerCase().includes(q) ||
+          (qd.length >= 3 && (r.contact?.phone || "").replace(/\D/g, "").includes(qd)))
     );
     const byName = (a, b) => a.name.localeCompare(b.name);
     if (sort === "name") list = [...list].sort(byName);
@@ -186,7 +200,7 @@ export default function HotelsBoard({ baseUrl }) {
           byName(a, b)
       );
     return list;
-  }, [rows, activeFilter, query, state, city, assignee, sort]);
+  }, [rows, activeFilter, query, group, state, city, assignee, sort]);
 
   const openRow = rows.find((r) => r.key === openKey) || null;
 
@@ -365,6 +379,11 @@ export default function HotelsBoard({ baseUrl }) {
             ))}
           </div>
           <div className="ceo-filter-selects">
+            <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Hotel group">
+              <option value="">All hotel groups</option>
+              <option value="marriott">Marriott</option>
+              <option value="oberoi">Oberoi &amp; Trident</option>
+            </select>
             <select value={state} onChange={(e) => (setState(e.target.value), setCity(""))} aria-label="State">
               <option value="">All states</option>
               {states.map((s) => (
@@ -392,7 +411,7 @@ export default function HotelsBoard({ baseUrl }) {
             </select>
           </div>
           {extraFilters > 0 && (
-            <button className="hb-link-btn" onClick={() => (setState(""), setCity(""), setAssignee(""), setSort("priority"), setFilter("next"))}>
+            <button className="hb-link-btn" onClick={() => (setGroup(""), setState(""), setCity(""), setAssignee(""), setSort("priority"), setFilter("next"))}>
               Clear filters
             </button>
           )}
@@ -412,8 +431,8 @@ export default function HotelsBoard({ baseUrl }) {
 
       <p className="hb-count">
         {visible.length} hotel{visible.length === 1 ? "" : "s"}
-        {sort === "priority" && activeFilter === "next" && visible.length > 0 && " · best to call first at the top"}
-        {visible.length === 0 && " — nothing here. Try “All”."}
+        {query.trim() ? " found across all hotels" : sort === "priority" && activeFilter === "next" && visible.length > 0 ? " · best to call first at the top" : ""}
+        {visible.length === 0 && (query.trim() ? " — check the spelling or number." : " — nothing here. Try “All”.")}
       </p>
 
       <ul className="hb-list">
@@ -422,8 +441,9 @@ export default function HotelsBoard({ baseUrl }) {
             key={r.key}
             row={r}
             today={today}
-            onOpen={() => setOpenKey(r.key)}
-            onCall={() => setOpenKey(r.key)}
+            onOpen={() => (setEditContact(false), setOpenKey(r.key))}
+            onCall={() => (setEditContact(false), setOpenKey(r.key))}
+            onEditContact={() => (setEditContact(true), setOpenKey(r.key))}
             onWhatsApp={() => sendWhatsApp(r, r.outreach.status === "not_contacted" ? "invite" : "reminder")}
           />
         ))}
@@ -432,6 +452,7 @@ export default function HotelsBoard({ baseUrl }) {
       {openRow && (
         <HotelSheet
           row={openRow}
+          focusContact={editContact}
           today={today}
           caller={caller}
           smartxOrgs={data.smartx.orgs}
@@ -560,7 +581,7 @@ function Pill({ tone = "muted", children }) {
   return <span className={`hb-pill tone-${tone}`}>{children}</span>;
 }
 
-function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
+function HotelCard({ row, today, onOpen, onCall, onWhatsApp, onEditContact }) {
   const status = STATUS_BY_ID[row.outreach.status];
   const stage = STAGES[row.stage];
   const fu = row.stage !== "completed" ? followUpText(row.outreach.nextFollowUp, today) : null;
@@ -574,6 +595,7 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
         </span>
         <span className="hb-card-meta">
           {row.city || "City not set"}
+          {chainOf(row.name) === "oberoi" && <> · Oberoi Group</>}
           {row.outreach.assignee && <> · {row.outreach.assignee}</>}
           {row.source === "smartx" && <> · from AED SmartX</>}
           {row.source === "manual" && <> · added by team</>}
@@ -586,18 +608,6 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
           {row.outreach.linkOpens > 0 && row.stage !== "completed" && <span className="hb-dim">opened {row.outreach.linkOpens}×</span>}
           {row.audit && <span className="hb-dim">PREPARED {row.audit.preparedPct}% · {fmtDate(row.audit.at)}</span>}
         </span>
-        {row.contact ? (
-          <span className="hb-card-contact">
-            <span className="ceo-avatar" aria-hidden="true">{(row.contact.name || "?").trim().slice(0, 1).toUpperCase()}</span>
-            <span className="ceo-person">
-              <b>{row.contact.name || "Contact"}</b>
-              {row.contact.role && <small>{row.contact.role}</small>}
-              <em className="tabular">{row.contact.phone ? prettyPhone(row.contact.phone) : row.contact.email}</em>
-            </span>
-          </span>
-        ) : (
-          <span className="hb-card-contact is-missing">No contact yet — add one</span>
-        )}
         {(row.smartx || row.needs?.total > 0) && (
           <span className="hb-chips">
             {row.smartx && (
@@ -613,13 +623,29 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
           </span>
         )}
       </button>
+      {/* Tap the person to add or fix their name, number and email. */}
+      <button type="button" className={`hb-card-contact hb-contact-btn${row.contact ? "" : " is-missing"}`} onClick={onEditContact}>
+        {row.contact ? (
+          <>
+            <span className="ceo-avatar" aria-hidden="true">{(row.contact.name || "?").trim().slice(0, 1).toUpperCase()}</span>
+            <span className="ceo-person">
+              <b>{row.contact.name || "Contact"}</b>
+              {row.contact.role && <small>{row.contact.role}</small>}
+              <em className="tabular">{row.contact.phone ? prettyPhone(row.contact.phone) : row.contact.email || "No number yet"}</em>
+            </span>
+          </>
+        ) : (
+          <span className="ceo-person"><b>No contact yet</b></span>
+        )}
+        <span className="hb-contact-edit">{row.contact ? "Edit" : "Add"}</span>
+      </button>
       <div className="hb-card-actions">
         {phone ? (
           <a className="hb-act call" href={`tel:${phone.replace(/[^\d+]/g, "")}`} onClick={onCall}>
             <PhoneIcon /> Call
           </a>
         ) : (
-          <button className="hb-act call" onClick={onOpen}>
+          <button className="hb-act call" onClick={onEditContact}>
             <PhoneIcon /> + Number
           </button>
         )}
@@ -636,7 +662,7 @@ function HotelCard({ row, today, onOpen, onCall, onWhatsApp }) {
   );
 }
 
-function HotelSheet({ row, today, caller, smartxOrgs, assignees, link, emailHref, onClose, onSave, onWhatsApp, onCopy }) {
+function HotelSheet({ row, focusContact = false, today, caller, smartxOrgs, assignees, link, emailHref, onClose, onSave, onWhatsApp, onCopy }) {
   const o = row.outreach;
   const [status, setStatus] = useState(null);
   const [note, setNote] = useState("");
@@ -652,17 +678,22 @@ function HotelSheet({ row, today, caller, smartxOrgs, assignees, link, emailHref
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const sheetRef = useRef(null);
+  const phoneRef = useRef(null);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    sheetRef.current?.focus();
+    // Opened from the contact block: jump straight to the phone box.
+    if (focusContact && phoneRef.current) {
+      phoneRef.current.focus();
+      phoneRef.current.scrollIntoView({ block: "center" });
+    } else sheetRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose]);
+  }, [onClose, focusContact]);
 
   function pickStatus(id) {
     setStatus(id);
@@ -801,7 +832,7 @@ function HotelSheet({ row, today, caller, smartxOrgs, assignees, link, emailHref
             </label>
           </div>
 
-          <details className="hb-contact" open={!row.contact}>
+          <details className="hb-contact" id="hb-contact-edit" open={focusContact || !row.contact?.phone}>
             <summary>
               Contact {row.contact?.source ? <span className="hb-dim">· {row.contact.source}</span> : <span className="hb-dim">· none yet</span>}
             </summary>
@@ -816,7 +847,7 @@ function HotelSheet({ row, today, caller, smartxOrgs, assignees, link, emailHref
               </label>
               <label>
                 Phone
-                <input type="tel" value={contact.contactPhone} onChange={(e) => setContact({ ...contact, contactPhone: e.target.value })} maxLength={40} />
+                <input type="tel" inputMode="tel" ref={phoneRef} value={contact.contactPhone} onChange={(e) => setContact({ ...contact, contactPhone: e.target.value })} placeholder="+91 98765 43210" maxLength={40} />
               </label>
               <label>
                 Email

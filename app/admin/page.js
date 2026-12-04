@@ -89,7 +89,7 @@ function AuditCard({ r, rank }) {
         )}
       </div>
       <div className="dsh-delete">
-        <DeleteSubmissionButton id={r.id} label={name || r.hotel} />
+        <DeleteSubmissionButton id={r.id} label={r.hotel || name} />
       </div>
     </li>
   );
