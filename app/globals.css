@@ -3293,3 +3293,22 @@ button.rp-earn-card:focus-visible, a.rp-earn-card:focus-visible { outline: 3px s
   .dsh-kpi { padding: 12px 10px; }
   .dsh-head-actions .btn { padding: 10px 14px; }
 }
+
+/* ---------- Calling list: tap the contact to edit it ---------- */
+.hb-contact-btn { width: calc(100% - 32px); margin: 0 16px 12px; border: 1px solid transparent; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.hb-contact-btn:hover { border-color: var(--line-strong); }
+.hb-contact-btn:focus-visible { outline: 2px solid var(--structure); outline-offset: 2px; }
+.hb-contact-btn .ceo-person { flex: 1; min-width: 0; }
+.hb-contact-btn.is-missing { background: #fdf1ee; }
+.hb-contact-edit { flex: none; font-size: .78rem; font-weight: 700; color: var(--structure); padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); }
+.hb-contact-btn.is-missing .hb-contact-edit { color: #fff; background: var(--structure); border-color: var(--structure); }
+
+/* ---------- Admin: typed delete confirmation ---------- */
+.dsh-del { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid #f1c4bb; background: #fdf3f0; text-align: left; }
+.dsh-del p { margin: 0 0 8px; font-size: .85rem; color: var(--ink); line-height: 1.45; }
+.dsh-del-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.dsh-del-row input { flex: 1 1 120px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); font: inherit; background: #fff; }
+.dsh-del-go { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #c0392b; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.dsh-del-go:disabled { background: #e9c9c3; cursor: not-allowed; }
+.dsh-del-cancel { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.dsh-del-err { color: #b3321c; font-weight: 600; margin: 8px 0 0 !important; }

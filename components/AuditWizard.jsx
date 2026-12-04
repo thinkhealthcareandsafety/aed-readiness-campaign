@@ -161,7 +161,7 @@ function pingCampaign(h, e) {
   }
 }
 
-export default function AuditWizard({ schema, detectedCity, campaignHotel = null }) {
+export default function AuditWizard({ schema, detectedCity, campaignHotel = null, chain = "marriott" }) {
   const router = useRouter();
   // Starts at the server-detected (IP-geolocated, or "Pune" on localhost)
   // city; the picker lets the responder override it if they're auditing a
@@ -613,7 +613,7 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
       {/* Marketing/landing content only belongs on the very first step —
           once the responder starts answering, it should never resurface
           above every subsequent step of a 14-step form. */}
-      {stepIndex === 0 && <Landing hotelName={campaignHotel?.name || null} />}
+      {stepIndex === 0 && <Landing hotelName={campaignHotel?.name || null} chain={chain} />}
       <div className="wizard-page" id="audit">
         <div className="wizard-topbar">
           <div className="brandrow">

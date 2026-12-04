@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatReportDate } from "@/lib/formatDate";
 import PrintButton from "./PrintButton";
+import { chainOf } from "@/lib/hotels";
 import DeliveryAddressCard from "./DeliveryAddressCard";
 
 const RING_CIRCUMFERENCE = 326.7;
@@ -231,7 +232,7 @@ export default function ReportDashboardClient({
             {submission.phone ? <> &middot; <span className="rp-nowrap">{prettyPhone(submission.phone)}</span></> : null}
           </p>
           {hasAED && rank && (
-            <Link href="/#leaderboard" className="rp-rank no-print">
+            <Link href={chainOf(hotelName) === "oberoi" ? "/oberoi#leaderboard" : "/#leaderboard"} className="rp-rank no-print">
               <b>Rank #{rank.rank}</b> of {rank.of} hotels on the live leaderboard →
             </Link>
           )}
@@ -630,7 +631,7 @@ function useLeaderboardRank(hotelName) {
     const key = String(hotelName || "").trim().toLowerCase();
     if (!key) return;
     let alive = true;
-    fetch("/api/leaderboard")
+    fetch(`/api/leaderboard?chain=${chainOf(hotelName)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!alive || !d?.rows) return;

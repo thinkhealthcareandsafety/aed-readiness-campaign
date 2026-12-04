@@ -177,7 +177,7 @@ const WHY_CARDS = [
   },
 ];
 
-export default function Landing({ hotelName = null }) {
+export default function Landing({ hotelName = null, chain = "marriott" }) {
   const [howRef, howClass] = useReveal();
   const [giftRef, giftClass] = useReveal();
   const [whyRef, whyClass] = useReveal();
@@ -225,6 +225,13 @@ export default function Landing({ hotelName = null }) {
                 <span className="landing-invite-dot" aria-hidden="true" />
                 <span>
                   Personal invitation for <strong>{hotelName}</strong>
+                </span>
+              </p>
+            ) : chain === "oberoi" ? (
+              <p className="landing-invite">
+                <span className="landing-invite-dot" aria-hidden="true" />
+                <span>
+                  Exclusive invitation for <strong>The Oberoi Group</strong> hotels
                 </span>
               </p>
             ) : null}
@@ -284,6 +291,7 @@ export default function Landing({ hotelName = null }) {
         </div>
       </section>
 
+      {chain !== "oberoi" && (
       <div className="landing-brand-bar">
         <div className="landing-brand-bar-inner">
           <span className="landing-brand-label">Designed for top hospitality &amp; commercial properties</span>
@@ -310,6 +318,7 @@ export default function Landing({ hotelName = null }) {
           <span className="sr-only">{BRAND_STRIP.map((b) => b.name).join(", ")}, and other hotel brands</span>
         </div>
       </div>
+      )}
 
       <section className="landing-how" ref={howRef}>
         <div className={`landing-section-inner ${howClass}`}>
@@ -327,7 +336,7 @@ export default function Landing({ hotelName = null }) {
         </div>
       </section>
 
-      <LiveLeaderboard onStart={scrollToAuditSlowly} />
+      <LiveLeaderboard onStart={scrollToAuditSlowly} chain={chain} />
 
       <section className="landing-gift" ref={giftRef}>
         <div className="landing-gift-glow" aria-hidden="true" />

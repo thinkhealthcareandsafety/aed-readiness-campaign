@@ -17,7 +17,7 @@ function ago(iso, now) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-export default function LiveLeaderboard({ onStart }) {
+export default function LiveLeaderboard({ onStart, chain = "marriott" }) {
   const [data, setData] = useState(null);
   const [fetchedAt, setFetchedAt] = useState(0);
   const [now, setNow] = useState(0);
@@ -27,7 +27,7 @@ export default function LiveLeaderboard({ onStart }) {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetch("/api/leaderboard", { cache: "no-store" })
+      fetch(`/api/leaderboard?chain=${chain}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((d) => {
           if (!alive) return;
@@ -52,7 +52,7 @@ export default function LiveLeaderboard({ onStart }) {
       clearInterval(poll);
       clearInterval(tick);
     };
-  }, []);
+  }, [chain]);
 
   const rows = data?.rows || [];
   const totals = data?.totals || { properties: 0, aeds: 0, certificates: 0 };
@@ -90,7 +90,7 @@ export default function LiveLeaderboard({ onStart }) {
 
         {early ? (
           <div className="lb-stats">
-            <div><b>{totals.invited ? `${totals.invited}+` : "–"}</b><span>premium hotels in the campaign</span></div>
+            <div><b>{totals.invitedText || "–"}</b><span>{totals.invitedWhat || "premium hotels in the campaign"}</span></div>
             {daysLeft > 0 ? (
               <div><b>{daysLeft}</b><span>{daysLeft === 1 ? "day left to take part" : "days left to take part"}</span></div>
             ) : (
