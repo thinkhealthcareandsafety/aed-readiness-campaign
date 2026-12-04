@@ -1,6 +1,7 @@
 import crypto from "crypto";
-import { NextResponse } from "next/server";
-import { insertSubmission, listSubmissions, getFormSchema, getSubmissionByEmail } from "@/lib/db";
+import { NextResponse, after } from "next/server";
+import { insertSubmission, listSubmissions, getFormSchema, getSubmissionByEmail, getSubmission, saveReportEmailStatus } from "@/lib/db";
+import { sendReportEmail, siteUrl, emailConfigured } from "@/lib/reportEmail";
 import { scoreSubmission, extractIdentity, validateAnswers, resolveDerivedAnswers, expandUnitQuestions, reconcileLinkedSelections } from "@/lib/genericScoring";
 import { isAdminAuthed } from "@/lib/adminAuth";
 import { pickPrize } from "@/lib/prizes";
@@ -69,6 +70,21 @@ export async function POST(request) {
   const campaignRef = typeof body?.ref === "string" && HOTEL_KEY_PATTERN.test(body.ref) ? body.ref : null;
 
   const id = await insertSubmission({ answers, scored, identity, prize, campaignRef });
+
+  // Email the report (and certificate) after the response is sent, so the
+  // responder never waits on Gmail and a mail failure can't fail the submit.
+  const baseUrl = siteUrl(request);
+  after(async () => {
+    if (!emailConfigured()) return;
+    try {
+      const submission = await getSubmission(id);
+      const result = await sendReportEmail({ submission, baseUrl, qualifiesForCertificate: scored.qualifiesForCertificate });
+      await saveReportEmailStatus(id, result);
+    } catch (err) {
+      console.error("[report-email] post-submit", id, err?.message);
+    }
+  });
+
   return NextResponse.json({ id, prize }, { status: 201 });
 }
 
