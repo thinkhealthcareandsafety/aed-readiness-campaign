@@ -463,6 +463,10 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
     setStepIndex((i) => Math.min(i + 1, steps.length - 1));
   }
 
+  // Every required answer on this step is in: Next lights up so a phone
+  // user who just tapped an option knows exactly where to go.
+  const stepReady = !isReview && !isModeChoice && !validateSection(step, answers, expandedSchema);
+
   async function goNext() {
     if (!isReview) {
       const err = validateSection(step, answers, expandedSchema);
@@ -825,7 +829,7 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
         </div>
 
         {!autoScanActive && (
-          <div className="wizard-footer">
+          <div className={`wizard-footer${stepIndex === 0 ? " at-start" : ""}`}>
             <div className="inner">
               {/* Used to sit crammed into the same row as Back/Next, competing
                with them for width — a longer message (there are several
@@ -845,7 +849,7 @@ export default function AuditWizard({ schema, detectedCity, campaignHotel = null
                   Back
                 </button>
                 {isModeChoice ? null : !isLast ? (
-                  <button className="btn btn-primary wiz-next" onClick={goNext} disabled={checkingEmail}>
+                  <button className={`btn btn-primary wiz-next${stepReady ? " is-ready" : ""}`} onClick={goNext} disabled={checkingEmail}>
                     {checkingEmail ? (
                       "Checking…"
                     ) : (
