@@ -438,6 +438,7 @@ button { font-family: inherit; }
 @media (max-width: 640px) {
   .landing-hero-inner { text-align: center; }
   .landing-hero-copy { text-align: center; }
+  .landing-invite { margin-left: auto; margin-right: auto; }
   .landing-hero-cta-row { justify-content: center; }
   /* Two fixed columns of chips don't fit a phone — back to a centred
      wrapping row here, where letting them flow naturally reads better
@@ -2470,7 +2471,7 @@ table.admin-table tr:hover td { background: var(--structure-tint); }
 
 /* ---- Campaign: personal invite + dark-mode brand marks ---------------- */
 .landing-invite {
-  display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
+  display: flex; width: fit-content; align-items: center; gap: 10px; max-width: 100%;
   margin: 0 0 14px; padding: 8px 14px; border-radius: 12px;
   background: color-mix(in srgb, var(--ready) 14%, var(--paper-raised));
   border: 1px solid color-mix(in srgb, var(--ready) 40%, transparent);
