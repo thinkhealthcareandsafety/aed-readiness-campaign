@@ -1369,6 +1369,14 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
           <HotelSelect
             value={val}
             onChange={(v) => setRadioAnswer(question, v)}
+            otherValue={question.options.find((o) => o.allowFreeText)?.value}
+            otherText={answers[question.id]?.freeText || ""}
+            onOther={(text) => {
+              const other = question.options.find((o) => o.allowFreeText);
+              if (!other) return;
+              setRadioAnswer(question, other.value);
+              setFreeText(question, null, text);
+            }}
             options={sortHotelOptionsByCity(
               question.options.map((o) => ({ value: o.value, label: o.label })),
               selectedCity
@@ -1392,10 +1400,11 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
         )}
         {selectedOpt?.allowFreeText && (
           <div style={{ marginTop: 10 }}>
+            {isHotelSelect && <div className="hotel-other-caption">Your hotel&apos;s name, as it should appear on your report</div>}
             <TextInput
               value={answers[question.id]?.freeText || ""}
               onChange={(v) => setFreeText(question, null, v)}
-              placeholder="Please specify"
+              placeholder={isHotelSelect ? "Hotel name" : "Please specify"}
             />
           </div>
         )}

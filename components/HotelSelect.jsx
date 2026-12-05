@@ -9,7 +9,11 @@ import { logoForHotel } from "@/lib/hotelBrands";
 // only possible with a custom listbox. Kept to a plain combobox pattern
 // (no extra libraries): trigger button -> search input + listbox panel,
 // arrow keys/Enter/Escape, click-outside to close.
-export function HotelSelect({ value, onChange, options, placeholder }) {
+//
+// A hotel that isn't on the list is never a dead end: whatever was typed
+// becomes "Other" with that name filled in (onOther), from the "Use …" row,
+// from Enter when nothing matches, or just by clicking away.
+export function HotelSelect({ value, onChange, options, placeholder, otherValue, otherText, onOther }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -18,6 +22,8 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
   const listRef = useRef(null);
 
   const selected = options.find((o) => o.value === value) || null;
+  const typed = query.trim().replace(/\s+/g, " ").slice(0, 120);
+  const canAddOther = Boolean(onOther && otherValue && typed.length >= 2);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -38,14 +44,20 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
     return () => clearTimeout(t);
   }, [open]);
 
+  // Clicking away with a name that matches nothing keeps it as "Other".
+  const pendingOther = canAddOther && filtered.length === 0 ? typed : "";
+
   useEffect(() => {
     if (!open) return;
     function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        if (pendingOther) onOther(pendingOther);
+        setOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  }, [open, pendingOther, onOther]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +75,11 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
     setOpen(false);
   }
 
+  function pickTyped() {
+    onOther(typed);
+    setOpen(false);
+  }
+
   function handleKeyDown(e) {
     if (e.key === "Escape") {
       setOpen(false);
@@ -77,6 +94,7 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (filtered[activeIndex]) choose(filtered[activeIndex]);
+      else if (canAddOther) pickTyped();
     }
   }
 
@@ -97,7 +115,11 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
             <img src={selectedLogo.logo} alt="" className="hotel-select-logo" />
           )}
           <span className={selected ? undefined : "hotel-select-placeholder"}>
-            {selected ? selected.label : placeholder || "Select..."}
+            {selected
+              ? selected.value === otherValue && otherText
+                ? otherText
+                : selected.label
+              : placeholder || "Select..."}
           </span>
         </span>
         <ChevronIcon open={open} />
@@ -118,7 +140,18 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
             onKeyDown={handleKeyDown}
           />
           <div className="hotel-select-list" ref={listRef}>
-            {filtered.length === 0 && <div className="hotel-select-empty">No hotels match &ldquo;{query}&rdquo;.</div>}
+            {filtered.length === 0 && !canAddOther && (
+              <div className="hotel-select-empty">No hotels match &ldquo;{query}&rdquo;.</div>
+            )}
+            {canAddOther && filtered.length === 0 && (
+              <button type="button" className="hotel-select-add" onClick={pickTyped}>
+                <span className="hotel-select-add-plus" aria-hidden="true">+</span>
+                <span>
+                  Use &ldquo;<strong>{typed}</strong>&rdquo;
+                  <small>Not on our list? We&apos;ll add your hotel as typed.</small>
+                </span>
+              </button>
+            )}
             {filtered.map((opt, i) => {
               const brand = logoForHotel(opt.label);
               return (
@@ -141,6 +174,12 @@ export function HotelSelect({ value, onChange, options, placeholder }) {
                 </div>
               );
             })}
+            {canAddOther && filtered.length > 0 && (
+              <button type="button" className="hotel-select-add hotel-select-add-quiet" onClick={pickTyped}>
+                <span className="hotel-select-add-plus" aria-hidden="true">+</span>
+                <span>Not listed? Use &ldquo;<strong>{typed}</strong>&rdquo;</span>
+              </button>
+            )}
           </div>
         </div>
       )}
