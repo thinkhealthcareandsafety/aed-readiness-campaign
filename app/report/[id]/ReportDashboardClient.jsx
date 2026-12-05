@@ -6,6 +6,7 @@ import { formatReportDate } from "@/lib/formatDate";
 import PrintButton from "./PrintButton";
 import { chainOf } from "@/lib/hotels";
 import DeliveryAddressCard from "./DeliveryAddressCard";
+import PosterShare from "@/components/PosterShare";
 
 const RING_CIRCUMFERENCE = 326.7;
 const SCORE_ANIM_MS = 1300;
@@ -565,6 +566,15 @@ export default function ReportDashboardClient({
           <b>Certificate Locked:</b> The Good Samaritan Warrior certificate is awarded once CPR and AED training responses are recorded as completed. Complete that training and resubmit to unlock your official readiness certificate.
         </div>
       )}
+
+      {/* LinkedIn campaign poster, built from this report */}
+      <section id="share-poster" className="dashboard-section poster-section no-print">
+        <div className="section-header">
+          <h2>Share your pledge on LinkedIn</h2>
+          <p>Your own campaign poster{hasAED ? ", with your readiness score" : ""}{scored.qualifiesForCertificate ? " and certificate" : ""}. Ready to post.</p>
+        </div>
+        <PosterShare id={submission.id} hotel={hotelName} score={hasAED ? prepPct : null} />
+      </section>
 
       {/* Property & Respondent Information Table */}
       <section className="dashboard-section" style={{ marginTop: 36 }}>

@@ -8,6 +8,7 @@ import { prizeLabel, prizeRequiresDelivery } from "@/lib/prizes";
 import ScoreTrendChart from "@/components/ScoreTrendChart";
 import LogoutButton from "./LogoutButton";
 import DeleteSubmissionButton from "./DeleteSubmissionButton";
+import PosterButton from "./PosterButton";
 import { buildHotelBoard } from "@/lib/hotelBoard";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +89,7 @@ function AuditCard({ r, rank }) {
           </a>
         )}
       </div>
+      <PosterButton id={r.id} hotel={r.hotel} score={r.has_aed === "no" ? null : score} />
       <div className="dsh-delete">
         <DeleteSubmissionButton id={r.id} label={r.hotel || name} />
       </div>
