@@ -1194,6 +1194,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .hotel-select-add small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: .78rem; font-weight: 400; }
 .hotel-select-add strong { font-weight: 700; word-break: break-word; }
 .hotel-select-add-plus { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1.05rem; line-height: 1; }
+.hotel-other-caption { margin: 0 0 6px; color: var(--ink-soft); font-size: .8rem; }
 .hotel-select-add-quiet { border-style: solid; border-color: var(--line, rgba(0,0,0,.12)); background: transparent; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) {
   .hotel-select-panel { animation: none; }

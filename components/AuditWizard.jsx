@@ -1400,10 +1400,11 @@ function QuestionBlock({ question, aiInfo, answers, setAnswer, setRadioAnswer, s
         )}
         {selectedOpt?.allowFreeText && (
           <div style={{ marginTop: 10 }}>
+            {isHotelSelect && <div className="hotel-other-caption">Your hotel&apos;s name, as it should appear on your report</div>}
             <TextInput
               value={answers[question.id]?.freeText || ""}
               onChange={(v) => setFreeText(question, null, v)}
-              placeholder="Please specify"
+              placeholder={isHotelSelect ? "Hotel name" : "Please specify"}
             />
           </div>
         )}
