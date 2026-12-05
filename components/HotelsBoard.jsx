@@ -15,6 +15,7 @@ import {
 import { needLabels } from "@/lib/salesSignals";
 import { stateOf } from "@/lib/cityState";
 import { chainOf } from "@/lib/hotels";
+import ReadinessRings from "@/components/ReadinessRings";
 
 // The campaign's calling list. One screen for the whole team: who to call
 // next, one tap to call or WhatsApp the hotel its personal link, and a
@@ -150,10 +151,9 @@ export default function HotelsBoard({ baseUrl }) {
   }, [toast]);
 
   const rows = useMemo(() => data?.rows || [], [data]);
-  const counts = useMemo(() => {
-    const inGroup = group ? rows.filter((r) => chainOf(r.name) === group) : rows;
-    return Object.fromEntries(FILTERS.map((f) => [f.id, inGroup.filter(f.test).length]));
-  }, [rows, group]);
+  const groupRows = useMemo(() => (group ? rows.filter((r) => chainOf(r.name) === group) : rows), [rows, group]);
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, groupRows.filter(f.test).length])), [groupRows]);
+  const tabsRef = useRef(null);
   const today = data?.today || istDate();
 
   const activeFilter = filter || "next";
@@ -288,25 +288,19 @@ export default function HotelsBoard({ baseUrl }) {
     <div className="hb-page">
       <BoardHeader caller={caller} setCaller={setCaller} />
 
-      <section className="ceo-summary" aria-label="Campaign progress">
-        <div className="ceo-goal">
-          <p className="ceo-goal-line">
-            <strong className="tabular">{k.completed}</strong> of <span className="tabular">{k.total}</span> hotels done
-          </p>
-          <div className="ceo-bar" role="progressbar" aria-valuenow={k.completedPct} aria-valuemin={0} aria-valuemax={100}>
-            <i style={{ width: `${Math.max(k.completedPct, k.completed ? 2 : 0)}%` }} />
-          </div>
-          <p className="ceo-goal-sub">
-            {k.daysLeft > 0 ? (
-              <>
-                {k.daysLeft} day{k.daysLeft === 1 ? "" : "s"} left · need {k.perDayNeeded}/day
-              </>
-            ) : (
-              <>Campaign ended {fmtDate(k.endDate)}</>
-            )}{" "}
-            · {k.callsToday} call{k.callsToday === 1 ? "" : "s"} today
-          </p>
-        </div>
+      <ReadinessRings
+        rows={groupRows}
+        activeState={state}
+        onPickState={(s) => {
+          setState(s);
+          setCity("");
+          if (s) setFilter("all");
+          requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }}
+        goalLine={`${k.daysLeft > 0 ? `${k.daysLeft} day${k.daysLeft === 1 ? "" : "s"} left · need ${k.perDayNeeded}/day` : `Campaign ended ${fmtDate(k.endDate)}`} · ${k.callsToday} call${k.callsToday === 1 ? "" : "s"} today`}
+      />
+
+      <section className="ceo-summary" aria-label="Quick lists">
         <div className="ceo-quick">
           <button className={`ceo-q tone-warn${activeFilter === "due" ? " is-on" : ""}`} onClick={() => setFilter("due")}>
             <b className="tabular">{counts.due}</b>
@@ -330,7 +324,7 @@ export default function HotelsBoard({ baseUrl }) {
         </div>
       )}
 
-      <div className="ceo-tabs" role="tablist" aria-label="Which hotels">
+      <div className="ceo-tabs" role="tablist" aria-label="Which hotels" ref={tabsRef}>
         {[...PRIMARY_TABS, ...(PRIMARY_TABS.includes(activeFilter) ? [] : [activeFilter])].map((id) => FILTERS.find((x) => x.id === id)).map((f) => (
           <button
             key={f.id}
