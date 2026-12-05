@@ -1189,6 +1189,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .hotel-select-option.active { background: var(--accent-tint); }
 .hotel-select-option.selected { font-weight: 700; }
 .hotel-select-empty { padding: 16px 14px; color: var(--ink-soft); font-size: .88rem; text-align: center; }
+.hotel-select-add { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin: 4px 0 2px; border: 1.5px dashed var(--accent); border-radius: 10px; background: var(--accent-tint); color: var(--ink); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.hotel-select-add:hover, .hotel-select-add:focus-visible { border-style: solid; outline: none; }
+.hotel-select-add small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: .78rem; font-weight: 400; }
+.hotel-select-add strong { font-weight: 700; word-break: break-word; }
+.hotel-select-add-plus { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1.05rem; line-height: 1; }
+.hotel-select-add-quiet { border-style: solid; border-color: var(--line, rgba(0,0,0,.12)); background: transparent; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) {
   .hotel-select-panel { animation: none; }
 }
