@@ -1,7 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { readinessByState } from "@/lib/readiness";
+
+// Arc length to draw: nothing at 0, and never so short it reads as a dot.
+const arc = (v) => (v > 0 ? Math.max(v, 6) : 0);
 
 // One progress ring. `value` 0–100; animates from empty on first paint.
 function Ring({ value, size = 120, stroke = 12, tone = "accent", children, label }) {
@@ -12,15 +16,15 @@ function Ring({ value, size = 120, stroke = 12, tone = "accent", children, label
     <div className="rr-ring" role="img" aria-label={label}>
       <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle className="rr-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
-        <circle
+        {v > 0 && <circle
           className={`rr-arc rr-${tone}`}
           cx={size / 2}
           cy={size / 2}
           r={r}
           strokeWidth={stroke}
           strokeDasharray={c}
-          style={{ "--rr-c": c, strokeDashoffset: c * (1 - v / 100) }}
-        />
+          style={{ "--rr-c": c, strokeDashoffset: c * (1 - arc(v) / 100) }}
+        />}
       </svg>
       <div className="rr-center">{children}</div>
     </div>
@@ -37,11 +41,11 @@ function DoubleRing({ done, contact, size = 76, label }) {
     <div className="rr-ring" role="img" aria-label={label}>
       <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle className="rr-track" cx={size / 2} cy={size / 2} r={ro} strokeWidth={outer} />
-        <circle className="rr-arc rr-accent" cx={size / 2} cy={size / 2} r={ro} strokeWidth={outer} strokeDasharray={co} style={{ "--rr-c": co, strokeDashoffset: co * (1 - clamp(done) / 100) }} />
+        {clamp(done) > 0 && <circle className="rr-arc rr-accent" cx={size / 2} cy={size / 2} r={ro} strokeWidth={outer} strokeDasharray={co} style={{ "--rr-c": co, strokeDashoffset: co * (1 - arc(clamp(done)) / 100) }} />}
         <circle className="rr-track" cx={size / 2} cy={size / 2} r={ri} strokeWidth={inner} />
-        <circle className="rr-arc rr-structure" cx={size / 2} cy={size / 2} r={ri} strokeWidth={inner} strokeDasharray={ci} style={{ "--rr-c": ci, strokeDashoffset: ci * (1 - clamp(contact) / 100) }} />
+        {clamp(contact) > 0 && <circle className="rr-arc rr-structure" cx={size / 2} cy={size / 2} r={ri} strokeWidth={inner} strokeDasharray={ci} style={{ "--rr-c": ci, strokeDashoffset: ci * (1 - arc(clamp(contact)) / 100) }} />}
       </svg>
-      <div className="rr-center rr-center-sm">
+      <div className={`rr-center rr-center-sm${clamp(done) ? "" : " is-zero"}`}>
         <b className="tabular">{clamp(done)}%</b>
       </div>
     </div>
@@ -52,6 +56,7 @@ function DoubleRing({ done, contact, size = 76, label }) {
 // one double ring per state. Tapping a state filters the list below to it.
 export default function ReadinessRings({ rows, activeState, onPickState, goalLine }) {
   const { overall, states } = readinessByState(rows);
+  const [allStates, setAllStates] = useState(false);
   return (
     <section className="rr" aria-label="Campaign progress by state">
       <div className="rr-top">
@@ -93,6 +98,9 @@ export default function ReadinessRings({ rows, activeState, onPickState, goalLin
         <p className="rr-kicker">By state</p>
         <p className="rr-legend">
           <i className="rr-dot rr-accent" /> Audits done <i className="rr-dot rr-structure" /> Contact score
+          <button type="button" className="rr-more" onClick={() => setAllStates((x) => !x)} aria-expanded={allStates} aria-controls="rr-states">
+            {allStates ? "Show less" : `See all ${states.length} states`}
+          </button>
           {activeState && (
             <button type="button" className="rr-clear" onClick={() => onPickState("")}>
               Show all states
@@ -100,7 +108,7 @@ export default function ReadinessRings({ rows, activeState, onPickState, goalLin
           )}
         </p>
       </div>
-      <div className="rr-states" role="group" aria-label="States">
+      <div className={`rr-states${allStates ? " is-open" : ""}`} role="group" aria-label="States" id="rr-states">
         {states.map((s) => {
           const on = activeState === s.state;
           return (
